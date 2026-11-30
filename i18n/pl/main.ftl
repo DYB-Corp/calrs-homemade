@@ -396,6 +396,17 @@ google-meet-prereq-no-eligible = Google Meet wymaga co najmniej jednego uprawnio
 google-meet-prereq-missing = Google Meet wymaga, aby każdy organizator miał połączony Kalendarz Google i wybrany kalendarz do zapisu. Wciąż brakuje: { $names }. Połącz je w Panel → Źródła kalendarzy.
 google-meet-unavailable-title = Google Meet jest niedostępny
 google-meet-dynamic-group-unavailable = Organizator musi mieć połączony Kalendarz Google i wybrany kalendarz do zapisu.
+slots-location-microsoft-teams = Microsoft Teams
+event-type-form-location-microsoft-teams = Microsoft Teams (spotkanie tworzone automatycznie)
+event-type-form-location-microsoft-teams-hint = Przy potwierdzeniu w kalendarzu Outlook przypisanego organizatora tworzone jest spotkanie Microsoft Teams, a Outlook wysyła zaproszenie do gościa. Każdy organizator (ty lub każdy uprawniony członek zespołu) musi mieć połączony służbowy lub szkolny kalendarz Microsoft 365 i wybrany kalendarz do zapisu.
+microsoft-teams-prereq-no-host = Microsoft Teams wymaga organizatora z połączonym kalendarzem Microsoft 365.
+microsoft-teams-prereq-no-eligible = Microsoft Teams wymaga co najmniej jednego uprawnionego członka zespołu z połączonym kalendarzem Microsoft 365.
+microsoft-teams-prereq-missing = Microsoft Teams wymaga, aby każdy organizator miał połączony służbowy lub szkolny kalendarz Microsoft 365 i wybrany kalendarz do zapisu. Wciąż brakuje: { $names }. Połącz je w Panel → Źródła kalendarzy.
+microsoft-teams-unavailable-title = Microsoft Teams jest niedostępny
+microsoft-teams-dynamic-group-unavailable = Organizator musi mieć połączony służbowy lub szkolny kalendarz Microsoft 365 i wybrany kalendarz do zapisu.
+email-teams-invite-separate = Zaproszenie do Microsoft Teams wyśle ci osobno Microsoft Outlook.
+email-teams-update-separate = Zaktualizowane zaproszenie do Microsoft Teams wyśle ci osobno Microsoft Outlook.
+email-teams-cancel-separate = Odwołanie spotkania Microsoft Teams wyśle ci osobno Microsoft Outlook.
 
 event-type-form-cancel-notice-label = Minimalne wyprzedzenie przy odwołaniu
 event-type-form-reschedule-notice-label = Minimalne wyprzedzenie przy przenoszeniu

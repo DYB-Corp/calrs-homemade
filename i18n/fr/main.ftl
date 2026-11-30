@@ -359,6 +359,17 @@ google-meet-prereq-no-eligible = Google Meet nécessite au moins un membre de l'
 google-meet-prereq-missing = Google Meet exige que chaque organisateur ait Google Agenda connecté avec un agenda d'écriture sélectionné. Il manque encore : { $names }. Connectez-les depuis Tableau de bord → Sources d'agenda.
 google-meet-unavailable-title = Google Meet n'est pas disponible
 google-meet-dynamic-group-unavailable = L'organisateur doit avoir Google Agenda connecté avec un agenda d'écriture sélectionné.
+slots-location-microsoft-teams = Microsoft Teams
+event-type-form-location-microsoft-teams = Microsoft Teams (réunion générée automatiquement)
+event-type-form-location-microsoft-teams-hint = Une réunion Microsoft Teams est créée à la confirmation dans l'agenda Outlook de l'organisateur assigné, qui envoie l'invitation à l'invité. Chaque organisateur (vous, ou chaque membre éligible de l'équipe) doit avoir un agenda Microsoft 365 professionnel ou scolaire connecté avec un agenda d'écriture sélectionné.
+microsoft-teams-prereq-no-host = Microsoft Teams nécessite un organisateur avec un agenda Microsoft 365 connecté.
+microsoft-teams-prereq-no-eligible = Microsoft Teams nécessite au moins un membre de l'équipe éligible avec un agenda Microsoft 365 connecté.
+microsoft-teams-prereq-missing = Microsoft Teams exige que chaque organisateur ait un agenda Microsoft 365 professionnel ou scolaire connecté avec un agenda d'écriture sélectionné. Il manque encore : { $names }. Connectez-les depuis Tableau de bord → Sources d'agenda.
+microsoft-teams-unavailable-title = Microsoft Teams n'est pas disponible
+microsoft-teams-dynamic-group-unavailable = L'organisateur doit avoir un agenda Microsoft 365 professionnel ou scolaire connecté avec un agenda d'écriture sélectionné.
+email-teams-invite-separate = Votre invitation Microsoft Teams vous est envoyée séparément par Microsoft Outlook.
+email-teams-update-separate = Microsoft Outlook vous envoie séparément l'invitation Microsoft Teams mise à jour.
+email-teams-cancel-separate = Microsoft Outlook vous envoie séparément l'annulation de la réunion Microsoft Teams.
 
 event-type-form-cancel-notice-label = Préavis minimum pour annuler
 event-type-form-reschedule-notice-label = Préavis minimum pour reprogrammer

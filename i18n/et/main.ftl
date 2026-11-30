@@ -359,6 +359,17 @@ google-meet-prereq-no-eligible = Google Meet eeldab vähemalt üht sobivat meesk
 google-meet-prereq-missing = Google Meet eeldab, et igal korraldajal on Google Calendar ühendatud ja kirjutamiskalender valitud. Puudu on veel: { $names }. Ühenda need siin: Töölaud → Kalendriallikad.
 google-meet-unavailable-title = Google Meet ei ole saadaval
 google-meet-dynamic-group-unavailable = Korraldajal peab olema Google Calendar ühendatud ja kirjutamiskalender valitud.
+slots-location-microsoft-teams = Microsoft Teams
+event-type-form-location-microsoft-teams = Microsoft Teams (automaatselt loodud koosolek)
+event-type-form-location-microsoft-teams-hint = Kinnitamisel luuakse määratud korraldaja Outlooki kalendrisse Microsoft Teamsi koosolek ja Outlook saadab kutse külalisele. Igal korraldajal (sinul või igal sobival meeskonnaliikmel) peab olema ühendatud Microsoft 365 töö- või koolikalender ja valitud kirjutamiskalender.
+microsoft-teams-prereq-no-host = Microsoft Teams eeldab korraldajat, kellel on Microsoft 365 kalender ühendatud.
+microsoft-teams-prereq-no-eligible = Microsoft Teams eeldab vähemalt üht sobivat meeskonnaliiget, kellel on Microsoft 365 kalender ühendatud.
+microsoft-teams-prereq-missing = Microsoft Teams eeldab, et igal korraldajal on ühendatud Microsoft 365 töö- või koolikalender ja valitud kirjutamiskalender. Puudu on veel: { $names }. Ühenda need siin: Töölaud → Kalendriallikad.
+microsoft-teams-unavailable-title = Microsoft Teams ei ole saadaval
+microsoft-teams-dynamic-group-unavailable = Korraldajal peab olema ühendatud Microsoft 365 töö- või koolikalender ja valitud kirjutamiskalender.
+email-teams-invite-separate = Microsoft Outlook saadab sulle Microsoft Teamsi kutse eraldi.
+email-teams-update-separate = Microsoft Outlook saadab sulle uuendatud Microsoft Teamsi kutse eraldi.
+email-teams-cancel-separate = Microsoft Outlook saadab sulle Microsoft Teamsi koosoleku tühistamise eraldi.
 
 event-type-form-cancel-notice-label = Vähim etteteatamisaeg tühistamiseks
 event-type-form-reschedule-notice-label = Vähim etteteatamisaeg aja muutmiseks

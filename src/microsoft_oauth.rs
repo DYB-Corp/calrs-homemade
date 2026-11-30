@@ -484,6 +484,22 @@ pub async fn build_provider_for_source(
     }))
 }
 
+/// The source's Graph calendars for a Teams meeting (`microsoft_teams`),
+/// with the same token refresh as every other write.
+pub(crate) async fn teams_calendar_for_source(
+    pool: &SqlitePool,
+    key: &[u8; 32],
+    source_id: &str,
+) -> Result<Box<dyn crate::microsoft_teams::TeamsCalendar>> {
+    let access = access_token(pool, key, source_id, false).await?;
+    Ok(Box::new(SourceGraph {
+        pool: pool.clone(),
+        key: crate::crypto::SecretKey::new(*key),
+        source_id: source_id.to_owned(),
+        graph: tokio::sync::RwLock::new(Arc::new(GraphProvider::new(&access)?)),
+    }))
+}
+
 /// The source's access token: the stored one while it has two minutes left
 /// (unless `force`, after Graph refused it), else a refreshed one.
 async fn access_token(
@@ -651,6 +667,40 @@ impl crate::providers::CalendarProvider for SourceGraph {
     }
     async fn event_exists_anywhere(&self, calendar_id: &str, uid: &str) -> Result<bool> {
         self.call(|graph| async move { graph.event_exists_anywhere(calendar_id, uid).await })
+            .await
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::microsoft_teams::TeamsCalendar for SourceGraph {
+    async fn allows_teams(&self, calendar_id: &str) -> Result<bool> {
+        self.call(|graph| async move { graph.calendar_allows_teams(calendar_id).await })
+            .await
+    }
+    async fn create_meeting(
+        &self,
+        calendar_id: &str,
+        uid: &str,
+        ics: &str,
+        attendees: &[crate::providers::graph::MeetingAttendee],
+    ) -> Result<crate::providers::graph::TeamsEvent> {
+        self.call(|graph| async move {
+            graph
+                .create_teams_event(calendar_id, uid, ics, attendees)
+                .await
+        })
+        .await
+    }
+    async fn meeting(
+        &self,
+        calendar_id: &str,
+        uid: &str,
+    ) -> Result<Option<crate::providers::graph::TeamsEvent>> {
+        self.call(|graph| async move { graph.teams_meeting(calendar_id, uid).await })
+            .await
+    }
+    async fn patch_times(&self, calendar_id: &str, uid: &str, ics: &str) -> Result<bool> {
+        self.call(|graph| async move { graph.patch_event_times(calendar_id, uid, ics).await })
             .await
     }
 }

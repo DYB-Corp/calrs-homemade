@@ -421,6 +421,17 @@ google-meet-prereq-no-eligible = Для Google Meet нужен хотя бы о�
 google-meet-prereq-missing = Для Google Meet у каждого организатора должен быть подключён Google Calendar и выбран календарь для новых записей. Ещё не настроили: { $names }. Подключить календарь можно в разделе «Источники календарей».
 google-meet-unavailable-title = Google Meet недоступен
 google-meet-dynamic-group-unavailable = Организатору нужно подключить Google Calendar и выбрать календарь для новых записей.
+slots-location-microsoft-teams = Microsoft Teams
+event-type-form-location-microsoft-teams = Microsoft Teams (встреча создаётся автоматически)
+event-type-form-location-microsoft-teams-hint = При подтверждении записи в календаре Outlook назначенного организатора создаётся встреча Microsoft Teams, и Outlook сам отправляет приглашение гостю. У каждого организатора (у вас или у каждого подходящего участника команды) должен быть подключён рабочий или учебный календарь Microsoft 365 и выбран календарь для новых записей.
+microsoft-teams-prereq-no-host = Для Microsoft Teams нужен организатор с подключённым календарём Microsoft 365.
+microsoft-teams-prereq-no-eligible = Для Microsoft Teams нужен хотя бы один подходящий участник команды с подключённым календарём Microsoft 365.
+microsoft-teams-prereq-missing = Для Microsoft Teams у каждого организатора должен быть подключён рабочий или учебный календарь Microsoft 365 и выбран календарь для новых записей. Ещё не настроили: { $names }. Подключить календарь можно в разделе «Источники календарей».
+microsoft-teams-unavailable-title = Microsoft Teams недоступен
+microsoft-teams-dynamic-group-unavailable = Организатору нужно подключить рабочий или учебный календарь Microsoft 365 и выбрать календарь для новых записей.
+email-teams-invite-separate = Microsoft Outlook отдельно пришлёт вам приглашение на встречу Microsoft Teams.
+email-teams-update-separate = Microsoft Outlook отдельно пришлёт вам обновлённое приглашение на встречу Microsoft Teams.
+email-teams-cancel-separate = Microsoft Outlook отдельно пришлёт вам отмену встречи Microsoft Teams.
 
 event-type-form-cancel-notice-label = Минимальный срок для отмены
 event-type-form-reschedule-notice-label = Минимальный срок для переноса

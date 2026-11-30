@@ -384,6 +384,17 @@ google-meet-prereq-no-eligible = Google Meet requires at least one eligible team
 google-meet-prereq-missing = Google Meet requires every host to have Google Calendar connected with a write-back calendar selected. Still missing: { $names }. Connect them at Dashboard → Calendar sources.
 google-meet-unavailable-title = Google Meet is not available
 google-meet-dynamic-group-unavailable = The host needs Google Calendar connected with a write-back calendar selected.
+slots-location-microsoft-teams = Microsoft Teams
+event-type-form-location-microsoft-teams = Microsoft Teams (auto-generated meeting)
+event-type-form-location-microsoft-teams-hint = A Microsoft Teams meeting is created on confirmation in the assigned host's Outlook calendar, which sends the invitation to the guest. Every host (you, or every eligible team member) must have a Microsoft 365 work or school calendar connected with a write-back calendar selected.
+microsoft-teams-prereq-no-host = Microsoft Teams requires a host with a Microsoft 365 calendar connected.
+microsoft-teams-prereq-no-eligible = Microsoft Teams requires at least one eligible team member with a Microsoft 365 calendar connected.
+microsoft-teams-prereq-missing = Microsoft Teams requires every host to have a Microsoft 365 work or school calendar connected with a write-back calendar selected. Still missing: { $names }. Connect them at Dashboard → Calendar sources.
+microsoft-teams-unavailable-title = Microsoft Teams is not available
+microsoft-teams-dynamic-group-unavailable = The host needs a Microsoft 365 work or school calendar connected with a write-back calendar selected.
+email-teams-invite-separate = Your Microsoft Teams invitation is sent separately by Microsoft Outlook.
+email-teams-update-separate = Microsoft Outlook sends the updated Microsoft Teams invitation separately.
+email-teams-cancel-separate = Microsoft Outlook sends the cancellation of the Microsoft Teams meeting separately.
 
 event-type-form-cancel-notice-label = Minimum notice to cancel
 event-type-form-reschedule-notice-label = Minimum notice to reschedule

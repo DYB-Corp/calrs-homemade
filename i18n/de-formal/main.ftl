@@ -85,6 +85,11 @@ email-cancel-headline-by-guest = Ihre Buchung wurde storniert.
 # Google Meet (templates/event_type_form.html, src/google_meet.rs)
 event-type-form-location-google-meet-hint = Bei der Bestätigung wird ein eigener Google-Meet-Link erstellt, im Namen des zugewiesenen Gastgebers. Jeder Gastgeber (Sie oder jedes berechtigte Teammitglied) muss Google Kalender verbunden und einen Schreibkalender ausgewählt haben.
 google-meet-prereq-missing = Google Meet setzt voraus, dass jeder Gastgeber Google Kalender verbunden und einen Schreibkalender ausgewählt hat. Es fehlen noch: { $names }. Verbinden Sie sie unter Dashboard → Kalenderquellen.
+event-type-form-location-microsoft-teams-hint = Bei der Bestätigung wird im Outlook-Kalender des zugewiesenen Gastgebers eine Microsoft-Teams-Besprechung erstellt; Outlook verschickt die Einladung an den Gast. Jeder Gastgeber (Sie oder jedes berechtigte Teammitglied) muss einen geschäftlichen oder schulischen Microsoft-365-Kalender verbunden und einen Schreibkalender ausgewählt haben.
+microsoft-teams-prereq-missing = Microsoft Teams setzt voraus, dass jeder Gastgeber einen geschäftlichen oder schulischen Microsoft-365-Kalender verbunden und einen Schreibkalender ausgewählt hat. Es fehlen noch: { $names }. Verbinden Sie sie unter Dashboard → Kalenderquellen.
+email-teams-invite-separate = Ihre Microsoft-Teams-Einladung schickt Ihnen Microsoft Outlook separat.
+email-teams-update-separate = Die aktualisierte Microsoft-Teams-Einladung schickt Ihnen Microsoft Outlook separat.
+email-teams-cancel-separate = Die Absage der Microsoft-Teams-Besprechung schickt Ihnen Microsoft Outlook separat.
 
 # Booking action blocked page (templates/booking_action_blocked.html)
 

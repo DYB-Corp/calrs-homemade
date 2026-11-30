@@ -359,6 +359,17 @@ google-meet-prereq-no-eligible = O Google Meet exige pelo menos um membro elegí
 google-meet-prereq-missing = O Google Meet exige que todo anfitrião tenha o Google Agenda conectado com uma agenda de gravação selecionada. Ainda faltam: { $names }. Conecte-os em Painel → Fontes de agenda.
 google-meet-unavailable-title = O Google Meet não está disponível
 google-meet-dynamic-group-unavailable = O anfitrião precisa do Google Agenda conectado com uma agenda de gravação selecionada.
+slots-location-microsoft-teams = Microsoft Teams
+event-type-form-location-microsoft-teams = Microsoft Teams (reunião gerada automaticamente)
+event-type-form-location-microsoft-teams-hint = Na confirmação é criada uma reunião do Microsoft Teams na agenda do Outlook do anfitrião designado, que envia o convite ao convidado. Todo anfitrião (você ou cada membro elegível da equipe) precisa ter uma agenda corporativa ou escolar do Microsoft 365 conectada com uma agenda de gravação selecionada.
+microsoft-teams-prereq-no-host = O Microsoft Teams exige um anfitrião com uma agenda do Microsoft 365 conectada.
+microsoft-teams-prereq-no-eligible = O Microsoft Teams exige pelo menos um membro elegível da equipe com uma agenda do Microsoft 365 conectada.
+microsoft-teams-prereq-missing = O Microsoft Teams exige que todo anfitrião tenha uma agenda corporativa ou escolar do Microsoft 365 conectada com uma agenda de gravação selecionada. Ainda faltam: { $names }. Conecte-os em Painel → Fontes de agenda.
+microsoft-teams-unavailable-title = O Microsoft Teams não está disponível
+microsoft-teams-dynamic-group-unavailable = O anfitrião precisa de uma agenda corporativa ou escolar do Microsoft 365 conectada com uma agenda de gravação selecionada.
+email-teams-invite-separate = O Microsoft Outlook envia seu convite do Microsoft Teams separadamente.
+email-teams-update-separate = O Microsoft Outlook envia o convite atualizado do Microsoft Teams separadamente.
+email-teams-cancel-separate = O Microsoft Outlook envia o cancelamento da reunião do Microsoft Teams separadamente.
 
 event-type-form-cancel-notice-label = Antecedência mínima para cancelar
 event-type-form-reschedule-notice-label = Antecedência mínima para reagendar

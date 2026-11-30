@@ -360,6 +360,17 @@ google-meet-prereq-no-eligible = Voor Google Meet is minstens één geschikt tea
 google-meet-prereq-missing = Voor Google Meet moet elke organisator Google Calendar gekoppeld hebben met een agenda geselecteerd om naar terug te schrijven. Ontbreekt nog bij: { $names }. Koppel ze via Dashboard → Agendabronnen.
 google-meet-unavailable-title = Google Meet is niet beschikbaar
 google-meet-dynamic-group-unavailable = De organisator moet Google Calendar gekoppeld hebben met een agenda geselecteerd om naar terug te schrijven.
+slots-location-microsoft-teams = Microsoft Teams
+event-type-form-location-microsoft-teams = Microsoft Teams (automatisch aangemaakte vergadering)
+event-type-form-location-microsoft-teams-hint = Bij bevestiging wordt een Microsoft Teams-vergadering aangemaakt in de Outlook-agenda van de toegewezen organisator, die de uitnodiging naar de gast stuurt. Elke organisator (jij, of elk geschikt teamlid) moet een Microsoft 365-werk- of schoolagenda gekoppeld hebben met een agenda geselecteerd om naar terug te schrijven.
+microsoft-teams-prereq-no-host = Voor Microsoft Teams is een organisator met een gekoppelde Microsoft 365-agenda nodig.
+microsoft-teams-prereq-no-eligible = Voor Microsoft Teams is minstens één geschikt teamlid met een gekoppelde Microsoft 365-agenda nodig.
+microsoft-teams-prereq-missing = Voor Microsoft Teams moet elke organisator een Microsoft 365-werk- of schoolagenda gekoppeld hebben met een agenda geselecteerd om naar terug te schrijven. Ontbreekt nog bij: { $names }. Koppel ze via Dashboard → Agendabronnen.
+microsoft-teams-unavailable-title = Microsoft Teams is niet beschikbaar
+microsoft-teams-dynamic-group-unavailable = De organisator moet een Microsoft 365-werk- of schoolagenda gekoppeld hebben met een agenda geselecteerd om naar terug te schrijven.
+email-teams-invite-separate = Microsoft Outlook stuurt je de Microsoft Teams-uitnodiging apart.
+email-teams-update-separate = Microsoft Outlook stuurt je de bijgewerkte Microsoft Teams-uitnodiging apart.
+email-teams-cancel-separate = Microsoft Outlook stuurt je de annulering van de Microsoft Teams-vergadering apart.
 
 event-type-form-cancel-notice-label = Minimale aankondigingstijd voor annuleren
 event-type-form-reschedule-notice-label = Minimale aankondigingstijd voor verzetten

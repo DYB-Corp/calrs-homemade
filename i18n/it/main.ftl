@@ -359,6 +359,17 @@ google-meet-prereq-no-eligible = Google Meet richiede almeno un membro del team 
 google-meet-prereq-missing = Google Meet richiede che ogni organizzatore abbia Google Calendar collegato con un calendario di scrittura selezionato. Mancano ancora: { $names }. Collegali da Pannello → Origini calendario.
 google-meet-unavailable-title = Google Meet non è disponibile
 google-meet-dynamic-group-unavailable = L'organizzatore deve avere Google Calendar collegato con un calendario di scrittura selezionato.
+slots-location-microsoft-teams = Microsoft Teams
+event-type-form-location-microsoft-teams = Microsoft Teams (riunione generata automaticamente)
+event-type-form-location-microsoft-teams-hint = Alla conferma viene creata una riunione Microsoft Teams nel calendario Outlook dell'organizzatore assegnato, che invia l'invito all'ospite. Ogni organizzatore (tu, o ogni membro del team idoneo) deve avere collegato un calendario Microsoft 365 aziendale o scolastico con un calendario di scrittura selezionato.
+microsoft-teams-prereq-no-host = Microsoft Teams richiede un organizzatore con un calendario Microsoft 365 collegato.
+microsoft-teams-prereq-no-eligible = Microsoft Teams richiede almeno un membro del team idoneo con un calendario Microsoft 365 collegato.
+microsoft-teams-prereq-missing = Microsoft Teams richiede che ogni organizzatore abbia collegato un calendario Microsoft 365 aziendale o scolastico con un calendario di scrittura selezionato. Mancano ancora: { $names }. Collegali da Pannello → Origini calendario.
+microsoft-teams-unavailable-title = Microsoft Teams non è disponibile
+microsoft-teams-dynamic-group-unavailable = L'organizzatore deve avere collegato un calendario Microsoft 365 aziendale o scolastico con un calendario di scrittura selezionato.
+email-teams-invite-separate = Microsoft Outlook ti invia separatamente l'invito a Microsoft Teams.
+email-teams-update-separate = Microsoft Outlook ti invia separatamente l'invito aggiornato a Microsoft Teams.
+email-teams-cancel-separate = Microsoft Outlook ti invia separatamente l'annullamento della riunione Microsoft Teams.
 
 event-type-form-cancel-notice-label = Preavviso minimo per annullare
 event-type-form-reschedule-notice-label = Preavviso minimo per spostare

@@ -420,6 +420,24 @@ pub async fn holds_the_meet(pool: &SqlitePool, booking_uid: &str, user_id: &str)
 /// the same person. Google copies carry no ORGANIZER line, so Google makes the
 /// calendar's own account the organizer, which is what lets it mint the Meet.
 pub async fn elect_meet_owner(pool: &SqlitePool, booking_id: &str) -> Option<String> {
+    let (candidate, et_id) = meeting_owner_candidate(pool, booking_id).await?;
+    user_has_google_target(pool, &candidate, &et_id)
+        .await
+        .then_some(candidate)
+}
+
+/// The host who owns a booking's generated meeting (Google Meet, Microsoft
+/// Teams), before checking that they can: (that user, event type id).
+///
+/// A multi-host booking keeps the organizer it stored at creation (#161),
+/// whatever the roster has become since; else the assigned member; else, on
+/// a collective event type, the first eligible member (the ORGANIZER, by
+/// name); else the event type's owner. Never the next one in line when that
+/// user cannot hold the meeting: it would land on someone else's calendar.
+pub(crate) async fn meeting_owner_candidate(
+    pool: &SqlitePool,
+    booking_id: &str,
+) -> Option<(String, String)> {
     let row: Option<(
         Option<String>,
         Option<String>,
@@ -440,38 +458,22 @@ pub async fn elect_meet_owner(pool: &SqlitePool, booking_id: &str) -> Option<Str
     .ok()
     .flatten();
     let (organizer, assigned, team_id, mode, et_id, owner_id) = row?;
-
-    // A multi-host booking stored its organizer at creation (#161): that
-    // user, whatever the roster has become since.
     if let Some(organizer) = organizer {
-        return user_has_google_target(pool, &organizer, &et_id)
-            .await
-            .then_some(organizer);
+        return Some((organizer, et_id));
     }
-
     if let Some(assigned) = assigned {
-        return user_has_google_target(pool, &assigned, &et_id)
-            .await
-            .then_some(assigned);
+        return Some((assigned, et_id));
     }
-
     if let Some(team_id) = team_id {
         if mode == "collective" {
-            // Same person as ORGANIZER (`ORDER BY u.name`). Do not skip to
-            // the next member if the organizer later disconnects Google:
-            // that would mint a Meet on someone else's calendar.
-            let members = eligible_team_member_ids(pool, &team_id, Some(&et_id)).await;
-            let first = members.into_iter().next()?;
-            return user_has_google_target(pool, &first, &et_id)
+            let first = eligible_team_member_ids(pool, &team_id, Some(&et_id))
                 .await
-                .then_some(first);
+                .into_iter()
+                .next()?;
+            return Some((first, et_id));
         }
     }
-
-    let owner = owner_id?;
-    user_has_google_target(pool, &owner, &et_id)
-        .await
-        .then_some(owner)
+    Some((owner_id?, et_id))
 }
 
 pub async fn user_has_google_writeback(pool: &SqlitePool, user_id: &str) -> bool {
@@ -523,7 +525,7 @@ async fn has_google_destination(pool: &SqlitePool, user_id: &str, et_id: &str) -
     count > 0
 }
 
-async fn eligible_team_member_ids(
+pub(crate) async fn eligible_team_member_ids(
     pool: &SqlitePool,
     team_id: &str,
     event_type_id: Option<&str>,
@@ -1201,7 +1203,7 @@ fn rfc3339_from_stored(start_at: &str, end_at: &str, timezone: &str) -> Option<(
     )
 }
 
-async fn booking_details_for_meet(
+pub(crate) async fn booking_details_for_meet(
     pool: &SqlitePool,
     booking_id: &str,
     owner_id: &str,

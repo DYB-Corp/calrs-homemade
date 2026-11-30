@@ -359,6 +359,17 @@ google-meet-prereq-no-eligible = Google Meet setzt mindestens ein berechtigtes T
 google-meet-prereq-missing = Google Meet setzt voraus, dass jeder Gastgeber Google Kalender verbunden und einen Schreibkalender ausgewählt hat. Es fehlen noch: { $names }. Verbinde sie unter Dashboard → Kalenderquellen.
 google-meet-unavailable-title = Google Meet ist nicht verfügbar
 google-meet-dynamic-group-unavailable = Der Gastgeber braucht einen verbundenen Google Kalender mit ausgewähltem Schreibkalender.
+slots-location-microsoft-teams = Microsoft Teams
+event-type-form-location-microsoft-teams = Microsoft Teams (automatisch erzeugte Besprechung)
+event-type-form-location-microsoft-teams-hint = Bei der Bestätigung wird im Outlook-Kalender des zugewiesenen Gastgebers eine Microsoft-Teams-Besprechung erstellt; Outlook verschickt die Einladung an den Gast. Jeder Gastgeber (du oder jedes berechtigte Teammitglied) muss einen geschäftlichen oder schulischen Microsoft-365-Kalender verbunden und einen Schreibkalender ausgewählt haben.
+microsoft-teams-prereq-no-host = Microsoft Teams setzt einen Gastgeber mit verbundenem Microsoft-365-Kalender voraus.
+microsoft-teams-prereq-no-eligible = Microsoft Teams setzt mindestens ein berechtigtes Teammitglied mit verbundenem Microsoft-365-Kalender voraus.
+microsoft-teams-prereq-missing = Microsoft Teams setzt voraus, dass jeder Gastgeber einen geschäftlichen oder schulischen Microsoft-365-Kalender verbunden und einen Schreibkalender ausgewählt hat. Es fehlen noch: { $names }. Verbinde sie unter Dashboard → Kalenderquellen.
+microsoft-teams-unavailable-title = Microsoft Teams ist nicht verfügbar
+microsoft-teams-dynamic-group-unavailable = Der Gastgeber braucht einen verbundenen geschäftlichen oder schulischen Microsoft-365-Kalender mit ausgewähltem Schreibkalender.
+email-teams-invite-separate = Deine Microsoft-Teams-Einladung schickt dir Microsoft Outlook separat.
+email-teams-update-separate = Die aktualisierte Microsoft-Teams-Einladung schickt dir Microsoft Outlook separat.
+email-teams-cancel-separate = Die Absage der Microsoft-Teams-Besprechung schickt dir Microsoft Outlook separat.
 
 event-type-form-cancel-notice-label = Mindestvorlaufzeit für Stornierungen
 event-type-form-reschedule-notice-label = Mindestvorlaufzeit für Verschiebungen

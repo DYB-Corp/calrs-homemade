@@ -21,6 +21,7 @@ mod google_meet;
 mod i18n;
 mod mfa;
 mod microsoft_oauth;
+mod microsoft_teams;
 mod models;
 mod net_guard;
 mod oauth;
