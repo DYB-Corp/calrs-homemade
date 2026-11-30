@@ -588,8 +588,31 @@ fn ics_sequence(ics: &str) -> u32 {
 }
 
 fn transaction_id(calendar_id: &str, uid: &str, sequence: u32, body: &Value) -> String {
+    transaction_id_in(
+        b"calrs-graph-booking-v3\0",
+        calendar_id,
+        uid,
+        sequence,
+        body,
+    )
+}
+
+/// The transactionId of a Teams meeting create. Its own domain: Graph must
+/// never answer it with a plain booking event it remembers from an earlier
+/// write of the same booking at the same SEQUENCE and times.
+fn teams_transaction_id(calendar_id: &str, uid: &str, sequence: u32, body: &Value) -> String {
+    transaction_id_in(b"calrs-graph-teams-v1\0", calendar_id, uid, sequence, body)
+}
+
+fn transaction_id_in(
+    domain: &[u8],
+    calendar_id: &str,
+    uid: &str,
+    sequence: u32,
+    body: &Value,
+) -> String {
     let mut hash = Sha256::new();
-    hash.update(b"calrs-graph-booking-v3\0");
+    hash.update(domain);
     hash.update(calendar_id.as_bytes());
     hash.update([0]);
     hash.update(uid.as_bytes());
@@ -885,7 +908,9 @@ fn booking_body(uid: &str, ics: &str) -> Result<Value> {
         return Err(GraphError::UnsupportedIcalendar.into());
     }
     // No attendees/organizer: Cal.rs sends its own invitation emails. Graph
-    // appointment writes must not generate a second set of invitations.
+    // appointment writes must not generate a second set of invitations. The
+    // one exception is a Microsoft Teams meeting (`teams_body`), which
+    // Exchange sends instead of calrs.
     Ok(json!({
         "subject": text("SUMMARY")?,
         "body": { "contentType": "text", "content": text("DESCRIPTION")? },
@@ -896,6 +921,225 @@ fn booking_body(uid: &str, ics: &str) -> Result<Value> {
         "showAs": if transp == "TRANSPARENT" { "free" } else if status == "TENTATIVE" { "tentative" } else { "busy" },
         "responseRequested": false
     }))
+}
+
+/// Someone Exchange invites to a booking's Microsoft Teams meeting.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MeetingAttendee {
+    pub name: String,
+    pub email: String,
+}
+
+/// A booking's event as a Teams meeting: just created, or read back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamsEvent {
+    /// `onlineMeeting.joinUrl`, when Exchange has issued one.
+    pub join_url: Option<String>,
+    /// False when an event of this booking already existed on the calendar
+    /// (a retry): it was left as it was and only read.
+    pub created: bool,
+    /// `isOnlineMeeting`: false for a plain copy of the booking, which no
+    /// attendee was invited to.
+    pub is_meeting: bool,
+}
+
+/// The online meeting provider Exchange sets up for work and school accounts.
+pub const TEAMS_FOR_BUSINESS: &str = "teamsForBusiness";
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OnlineMeetingItem {
+    online_meeting: Option<OnlineMeetingInfo>,
+    #[serde(default)]
+    is_online_meeting: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OnlineMeetingInfo {
+    join_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CalendarProviders {
+    #[serde(default)]
+    allowed_online_meeting_providers: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EventTimes {
+    start: GraphDateTime,
+    end: GraphDateTime,
+    #[serde(default)]
+    is_all_day: bool,
+}
+
+impl OnlineMeetingItem {
+    fn join_url(&self) -> Option<String> {
+        self.online_meeting
+            .as_ref()
+            .and_then(|m| m.join_url.as_deref())
+            .map(str::trim)
+            .filter(|url| !url.is_empty())
+            .map(str::to_owned)
+    }
+}
+
+/// The body of a booking's Teams meeting: the plain booking body, plus the
+/// attendees Exchange invites itself, and the Teams conference. Unlike every
+/// other write, Exchange sends this one to the attendees, description
+/// included: callers build `ics` without what only the host may read.
+fn teams_body(uid: &str, ics: &str, attendees: &[MeetingAttendee]) -> Result<Value> {
+    let mut body = booking_body(uid, ics)?;
+    let mut seen = HashSet::new();
+    let attendees: Vec<Value> = attendees
+        .iter()
+        .filter(|a| {
+            let email = a.email.trim();
+            !email.is_empty() && seen.insert(email.to_ascii_lowercase())
+        })
+        .map(|a| {
+            json!({
+                "emailAddress": { "address": a.email.trim(), "name": a.name.trim() },
+                "type": "required"
+            })
+        })
+        .collect();
+    if attendees.is_empty() {
+        return Err(GraphError::InvalidIcalendar.into());
+    }
+    body["attendees"] = Value::Array(attendees);
+    body["isOnlineMeeting"] = Value::Bool(true);
+    body["onlineMeetingProvider"] = Value::String(TEAMS_FOR_BUSINESS.into());
+    body["responseRequested"] = Value::Bool(true);
+    // A new time is agreed in calrs, which holds the slot, not in Outlook.
+    body["allowNewTimeProposals"] = Value::Bool(false);
+    Ok(body)
+}
+
+impl GraphProvider {
+    /// Whether Exchange can set up a Teams meeting on this calendar
+    /// (`allowedOnlineMeetingProviders`): not on a personal account, nor
+    /// where the tenant turned Teams off.
+    pub async fn calendar_allows_teams(&self, calendar_id: &str) -> Result<bool> {
+        let mut url = self.endpoint(&["me", "calendars", calendar_id])?;
+        url.query_pairs_mut()
+            .append_pair("$select", "allowedOnlineMeetingProviders");
+        let calendar: CalendarProviders =
+            Self::json(self.request(Method::GET, url, None).await?).await?;
+        Ok(calendar
+            .allowed_online_meeting_providers
+            .iter()
+            .any(|p| p.eq_ignore_ascii_case(TEAMS_FOR_BUSINESS)))
+    }
+
+    /// Creates the booking's Teams meeting with its attendees, whom Exchange
+    /// invites. An event of this booking already on the calendar is not
+    /// written again (its attendees would get a second invitation): it is
+    /// read instead, and may turn out to be a plain copy (`is_meeting`).
+    /// Exchange may fill the join URL only after answering: read it again
+    /// with [`Self::teams_meeting`].
+    pub async fn create_teams_event(
+        &self,
+        calendar_id: &str,
+        uid: &str,
+        ics: &str,
+        attendees: &[MeetingAttendee],
+    ) -> Result<TeamsEvent> {
+        let mut body = teams_body(uid, ics, attendees)?;
+        let lock = write_lock(calendar_id).await;
+        let _guard = lock.lock().await;
+        if let Some(id) = self.find_uid(calendar_id, uid).await? {
+            return self.read_meeting(calendar_id, &id).await;
+        }
+        body["transactionId"] = Value::String(teams_transaction_id(
+            calendar_id,
+            uid,
+            ics_sequence(ics),
+            &body,
+        ));
+        body["singleValueExtendedProperties"] = json!([{ "id": UID_PROPERTY, "value": uid }]);
+        let url = self.endpoint(&["me", "calendars", calendar_id, "events"])?;
+        let response = self.request(Method::POST, url, Some(&body)).await?;
+        if !response.status().is_success() {
+            return Err(GraphError::Http(response.status().as_u16()).into());
+        }
+        // Created: an unreadable answer costs the link, not the meeting.
+        let join_url = Self::json::<OnlineMeetingItem>(response)
+            .await
+            .ok()
+            .and_then(|item| item.join_url());
+        Ok(TeamsEvent {
+            join_url,
+            created: true,
+            is_meeting: true,
+        })
+    }
+
+    /// The booking's event on this calendar, read as a Teams meeting.
+    pub async fn teams_meeting(&self, calendar_id: &str, uid: &str) -> Result<Option<TeamsEvent>> {
+        match self.find_uid(calendar_id, uid).await? {
+            Some(id) => Ok(Some(self.read_meeting(calendar_id, &id).await?)),
+            None => Ok(None),
+        }
+    }
+
+    async fn read_meeting(&self, calendar_id: &str, id: &str) -> Result<TeamsEvent> {
+        let mut url = self.endpoint(&["me", "calendars", calendar_id, "events", id])?;
+        url.query_pairs_mut()
+            .append_pair("$select", "isOnlineMeeting,onlineMeeting");
+        let item: OnlineMeetingItem =
+            Self::json(self.request(Method::GET, url, None).await?).await?;
+        Ok(TeamsEvent {
+            join_url: item.join_url(),
+            created: false,
+            is_meeting: item.is_online_meeting.unwrap_or(false),
+        })
+    }
+
+    /// Moves the booking's event to the times in `ics`, and nothing else:
+    /// its body holds the Teams join block Exchange wrote, and its attendees
+    /// are Exchange's to update. `Ok(false)` when it is already at those
+    /// times, so a re-push sends the attendees no update.
+    pub async fn patch_event_times(&self, calendar_id: &str, uid: &str, ics: &str) -> Result<bool> {
+        let body = booking_body(uid, ics)?;
+        let lock = write_lock(calendar_id).await;
+        let _guard = lock.lock().await;
+        let id = self
+            .find_uid(calendar_id, uid)
+            .await?
+            .ok_or(GraphError::Http(404))?;
+        let mut url = self.endpoint(&["me", "calendars", calendar_id, "events", &id])?;
+        url.query_pairs_mut()
+            .append_pair("$select", "start,end,isAllDay");
+        let current: EventTimes = Self::json(self.request(Method::GET, url, None).await?).await?;
+        let wanted_all_day = body["isAllDay"].as_bool().unwrap_or(false);
+        let same_time = |current: &GraphDateTime, wanted: &Value| {
+            let wanted = wanted["dateTime"].as_str().unwrap_or_default();
+            let wanted = NaiveDateTime::parse_from_str(wanted, "%Y-%m-%dT%H:%M:%S")
+                .map(|date| Utc.from_utc_datetime(&date));
+            matches!((graph_datetime(current), wanted), (Ok(a), Ok(b)) if a == b)
+        };
+        if current.is_all_day == wanted_all_day
+            && same_time(&current.start, &body["start"])
+            && same_time(&current.end, &body["end"])
+        {
+            return Ok(false);
+        }
+        let patch = json!({
+            "start": body["start"],
+            "end": body["end"],
+            "isAllDay": body["isAllDay"],
+        });
+        let url = self.endpoint(&["me", "calendars", calendar_id, "events", &id])?;
+        let response = self.request(Method::PATCH, url, Some(&patch)).await?;
+        if !response.status().is_success() {
+            return Err(GraphError::Http(response.status().as_u16()).into());
+        }
+        Ok(true)
+    }
 }
 
 fn booking_datetime((key, value): (&str, &str)) -> Result<(DateTime<Utc>, bool)> {

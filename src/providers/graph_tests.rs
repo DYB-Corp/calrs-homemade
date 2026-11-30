@@ -1345,3 +1345,297 @@ async fn an_oversized_response_is_refused() {
         Some(&GraphError::InvalidResponse)
     );
 }
+
+fn guests() -> Vec<MeetingAttendee> {
+    vec![
+        MeetingAttendee {
+            name: "Guest One".into(),
+            email: "guest@example.com".into(),
+        },
+        MeetingAttendee {
+            name: "Again".into(),
+            email: " GUEST@example.com ".into(),
+        },
+        MeetingAttendee {
+            name: "Colleague".into(),
+            email: "colleague@example.com".into(),
+        },
+        MeetingAttendee {
+            name: "Nobody".into(),
+            email: "  ".into(),
+        },
+    ]
+}
+
+const JOIN: &str = "https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0";
+
+#[test]
+fn teams_body_invites_the_attendees_to_a_teams_meeting() {
+    let body = teams_body("booking@calrs", &booking(), &guests()).unwrap();
+    assert_eq!(body["isOnlineMeeting"], true);
+    assert_eq!(body["onlineMeetingProvider"], "teamsForBusiness");
+    assert_eq!(body["responseRequested"], true);
+    assert_eq!(body["allowNewTimeProposals"], false);
+    let attendees = body["attendees"].as_array().unwrap();
+    assert_eq!(attendees.len(), 2, "duplicates and blanks dropped");
+    assert_eq!(
+        attendees[0],
+        json!({"emailAddress": {"address": "guest@example.com", "name": "Guest One"}, "type": "required"})
+    );
+    assert_eq!(
+        attendees[1]["emailAddress"]["address"],
+        "colleague@example.com"
+    );
+    // Everything else is the plain booking body.
+    assert_eq!(body["subject"], "Booking, test");
+    assert_eq!(body["start"]["dateTime"], "2026-03-29T10:00:00");
+    assert!(body.get("organizer").is_none());
+    assert!(teams_body("booking@calrs", &booking(), &[]).is_err());
+}
+
+#[test]
+fn teams_creates_never_share_a_transaction_id_with_plain_writes() {
+    let body = booking_body("booking@calrs", &booking()).unwrap();
+    assert_ne!(
+        transaction_id("cal", "booking@calrs", 0, &body),
+        teams_transaction_id("cal", "booking@calrs", 0, &body)
+    );
+}
+
+#[tokio::test]
+async fn calendar_allows_teams_reads_the_allowed_providers() {
+    let mock = mock(vec![
+        ok(json!({"allowedOnlineMeetingProviders": ["teamsForBusiness"]})),
+        ok(json!({"allowedOnlineMeetingProviders": ["unknown"]})),
+        ok(json!({})),
+        (403, json!({}), None),
+    ])
+    .await;
+    assert!(mock.provider.calendar_allows_teams("cal").await.unwrap());
+    assert!(!mock.provider.calendar_allows_teams("cal").await.unwrap());
+    assert!(!mock.provider.calendar_allows_teams("cal").await.unwrap());
+    assert!(mock.provider.calendar_allows_teams("cal").await.is_err());
+    let requests = mock.state.requests.lock().unwrap();
+    assert_eq!(requests[0].0, "GET");
+    assert!(requests[0].1.starts_with("/v1.0/me/calendars/cal?"));
+    assert!(requests[0].1.contains("allowedOnlineMeetingProviders"));
+}
+
+#[tokio::test]
+async fn teams_create_posts_attendees_and_returns_the_join_url() {
+    let mock = mock(vec![
+        ok(json!({"value": []})),
+        (
+            201,
+            json!({"id": "item", "onlineMeeting": {"joinUrl": JOIN}}),
+            None,
+        ),
+    ])
+    .await;
+    let event = mock
+        .provider
+        .create_teams_event("cal", "booking@calrs", &booking(), &guests())
+        .await
+        .unwrap();
+    assert_eq!(
+        event,
+        TeamsEvent {
+            join_url: Some(JOIN.into()),
+            created: true,
+            is_meeting: true,
+        }
+    );
+    let requests = mock.state.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    let post = &requests[1];
+    assert_eq!(post.0, "POST");
+    assert_eq!(post.1, "/v1.0/me/calendars/cal/events");
+    assert_eq!(post.2["isOnlineMeeting"], true);
+    assert_eq!(post.2["onlineMeetingProvider"], "teamsForBusiness");
+    assert_eq!(post.2["attendees"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        post.2["singleValueExtendedProperties"][0]["value"],
+        "booking@calrs"
+    );
+    let mut without_tx = post.2.clone();
+    without_tx.as_object_mut().unwrap().remove("transactionId");
+    assert_eq!(
+        post.2["transactionId"],
+        teams_transaction_id("cal", "booking@calrs", 0, &without_tx)
+    );
+}
+
+#[tokio::test]
+async fn teams_create_without_a_link_or_a_readable_answer_is_still_created() {
+    for answer in [
+        json!({"id": "item", "onlineMeeting": null}),
+        json!("not an event"),
+    ] {
+        let mock = mock(vec![ok(json!({"value": []})), (201, answer, None)]).await;
+        let event = mock
+            .provider
+            .create_teams_event("cal", "booking@calrs", &booking(), &guests())
+            .await
+            .unwrap();
+        assert_eq!(
+            event,
+            TeamsEvent {
+                join_url: None,
+                created: true,
+                is_meeting: true,
+            }
+        );
+    }
+}
+
+#[tokio::test]
+async fn teams_meeting_reads_the_link_and_whether_it_is_a_meeting() {
+    let mock = mock(vec![
+        ok(found("booking@calrs", "item/1")),
+        ok(json!({"isOnlineMeeting": true, "onlineMeeting": {"joinUrl": JOIN}})),
+        ok(found("booking@calrs", "item/1")),
+        ok(json!({"isOnlineMeeting": false, "onlineMeeting": null})),
+        ok(json!({"value": []})),
+    ])
+    .await;
+    assert_eq!(
+        mock.provider
+            .teams_meeting("cal", "booking@calrs")
+            .await
+            .unwrap(),
+        Some(TeamsEvent {
+            join_url: Some(JOIN.into()),
+            created: false,
+            is_meeting: true,
+        })
+    );
+    assert!(
+        !mock
+            .provider
+            .teams_meeting("cal", "booking@calrs")
+            .await
+            .unwrap()
+            .unwrap()
+            .is_meeting
+    );
+    assert_eq!(
+        mock.provider
+            .teams_meeting("cal", "booking@calrs")
+            .await
+            .unwrap(),
+        None
+    );
+    let requests = mock.state.requests.lock().unwrap();
+    assert!(requests[1]
+        .1
+        .starts_with("/v1.0/me/calendars/cal/events/item%2F1?"));
+    assert!(requests[1].1.contains("isOnlineMeeting"));
+}
+
+#[tokio::test]
+async fn teams_create_never_writes_an_existing_event_again() {
+    let mock = mock(vec![
+        ok(found("booking@calrs", "item")),
+        ok(json!({"isOnlineMeeting": false})),
+    ])
+    .await;
+    let event = mock
+        .provider
+        .create_teams_event("cal", "booking@calrs", &booking(), &guests())
+        .await
+        .unwrap();
+    assert_eq!(
+        event,
+        TeamsEvent {
+            join_url: None,
+            created: false,
+            is_meeting: false,
+        }
+    );
+    let requests = mock.state.requests.lock().unwrap();
+    assert!(requests.iter().all(|r| r.0 == "GET"));
+}
+
+#[tokio::test]
+async fn teams_create_refused_is_an_error() {
+    let mock = mock(vec![ok(json!({"value": []})), (403, json!({}), None)]).await;
+    let error = mock
+        .provider
+        .create_teams_event("cal", "booking@calrs", &booking(), &guests())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.downcast_ref::<GraphError>(),
+        Some(&GraphError::Http(403))
+    );
+}
+
+#[tokio::test]
+async fn patch_event_times_moves_only_the_times() {
+    let mock = mock(vec![
+        ok(found("booking@calrs", "item")),
+        ok(json!({
+            "start": {"dateTime": "2026-03-28T10:00:00.0000000", "timeZone": "UTC"},
+            "end": {"dateTime": "2026-03-28T11:00:00.0000000", "timeZone": "UTC"},
+            "isAllDay": false
+        })),
+        ok(json!({"id": "item"})),
+    ])
+    .await;
+    assert!(mock
+        .provider
+        .patch_event_times("cal", "booking@calrs", &booking())
+        .await
+        .unwrap());
+    let requests = mock.state.requests.lock().unwrap();
+    let patch = &requests[2];
+    assert_eq!(patch.0, "PATCH");
+    assert!(patch.1.ends_with("/events/item"));
+    assert_eq!(
+        patch.2,
+        json!({
+            "start": {"dateTime": "2026-03-29T10:00:00", "timeZone": "UTC"},
+            "end": {"dateTime": "2026-03-29T11:00:00", "timeZone": "UTC"},
+            "isAllDay": false
+        })
+    );
+}
+
+#[tokio::test]
+async fn patch_event_times_leaves_an_event_already_at_those_times() {
+    let mock = mock(vec![
+        ok(found("booking@calrs", "item")),
+        ok(json!({
+            "start": {"dateTime": "2026-03-29T10:00:00.0000000", "timeZone": "UTC"},
+            "end": {"dateTime": "2026-03-29T11:00:00.0000000", "timeZone": "UTC"},
+            "isAllDay": false
+        })),
+    ])
+    .await;
+    assert!(!mock
+        .provider
+        .patch_event_times("cal", "booking@calrs", &booking())
+        .await
+        .unwrap());
+    assert!(mock
+        .state
+        .requests
+        .lock()
+        .unwrap()
+        .iter()
+        .all(|r| r.0 == "GET"));
+}
+
+#[tokio::test]
+async fn patch_event_times_of_a_missing_event_fails() {
+    let mock = mock(vec![ok(json!({"value": []}))]).await;
+    let error = mock
+        .provider
+        .patch_event_times("cal", "booking@calrs", &booking())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.downcast_ref::<GraphError>(),
+        Some(&GraphError::Http(404))
+    );
+}
