@@ -2145,6 +2145,8 @@ pub(super) async fn host_cancel_booking(
     if !was_pending {
         caldav_delete_booking(&state.pool, &state.secret_key, &user.id, &uid).await;
         resource_delete_booking(&state.pool, &state.secret_key, &uid).await;
+    } else {
+        release_declined_teams_meeting(&state.pool, &state.secret_key, &uid).await;
     }
 
     // Convert event-type-local stored times into the guest's tz; see #101.

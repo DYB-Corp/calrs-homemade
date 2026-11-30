@@ -9,6 +9,9 @@
 //!   when the booking is confirmed and expects `{"url": "..."}` back. The
 //!   request is optionally signed with HMAC-SHA256 so the receiver can prove
 //!   the call came from calrs.
+//! * **Microsoft Teams** — the booking is written to the host's Outlook
+//!   calendar through Microsoft Graph as a Teams meeting, which Exchange
+//!   sends to the guests. See [`crate::microsoft_teams`].
 //! * **Google Meet** — a conference is attached to the host's Google Calendar
 //!   event via Calendar API `conferenceData` (issue #45 phase 3). Requires the
 //!   host to have a Google OAuth2 source with write-back configured. See
@@ -43,12 +46,16 @@ pub const DEFAULT_JITSI_PATTERN: &str = "{event}-{random}";
 pub const LOCATION_TYPE_JITSI: &str = "jitsi_auto";
 pub const LOCATION_TYPE_WEBHOOK: &str = "webhook_auto";
 pub const LOCATION_TYPE_GOOGLE_MEET: &str = crate::google_meet::LOCATION_TYPE;
+pub const LOCATION_TYPE_MICROSOFT_TEAMS: &str = crate::microsoft_teams::LOCATION_TYPE;
 
 /// True when the event type mints a per-booking URL instead of a static value.
 pub fn is_auto_location(location_type: &str) -> bool {
     matches!(
         location_type,
-        LOCATION_TYPE_JITSI | LOCATION_TYPE_WEBHOOK | LOCATION_TYPE_GOOGLE_MEET
+        LOCATION_TYPE_JITSI
+            | LOCATION_TYPE_WEBHOOK
+            | LOCATION_TYPE_GOOGLE_MEET
+            | LOCATION_TYPE_MICROSOFT_TEAMS
     )
 }
 
@@ -442,6 +449,7 @@ pub async fn generate_and_persist(
     if location_type != LOCATION_TYPE_JITSI
         && location_type != LOCATION_TYPE_WEBHOOK
         && location_type != LOCATION_TYPE_GOOGLE_MEET
+        && location_type != LOCATION_TYPE_MICROSOFT_TEAMS
     {
         return None;
     }
@@ -509,6 +517,15 @@ pub async fn generate_and_persist(
                 secret_key,
                 booking_id,
                 &crate::google_meet::LiveGoogleMeetApi,
+            )
+            .await
+        }
+        LOCATION_TYPE_MICROSOFT_TEAMS => {
+            crate::microsoft_teams::create_teams_for_booking(
+                pool,
+                secret_key,
+                booking_id,
+                teams_api(),
             )
             .await
         }
@@ -783,6 +800,7 @@ mod tests {
         assert!(is_auto_location(LOCATION_TYPE_JITSI));
         assert!(is_auto_location(LOCATION_TYPE_WEBHOOK));
         assert!(is_auto_location(LOCATION_TYPE_GOOGLE_MEET));
+        assert!(is_auto_location(LOCATION_TYPE_MICROSOFT_TEAMS));
         assert!(!is_auto_location("link"));
         assert!(!is_auto_location("phone"));
     }
@@ -966,4 +984,27 @@ mod tests {
 
         assert_eq!(url.as_deref(), Some(preset));
     }
+}
+
+/// The Microsoft Graph client Teams meetings go through. Tests install a
+/// fake with [`set_teams_api_for_tests`].
+pub fn teams_api() -> &'static dyn crate::microsoft_teams::TeamsApi {
+    #[cfg(test)]
+    if let Some(api) = TEST_TEAMS_API.with(|cell| *cell.borrow()) {
+        return api;
+    }
+    &crate::microsoft_teams::LiveTeamsApi
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_TEAMS_API: std::cell::RefCell<Option<&'static dyn crate::microsoft_teams::TeamsApi>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Route this test thread's Teams meetings to `api` (leaked: tests only).
+#[cfg(test)]
+pub fn set_teams_api_for_tests(api: Box<dyn crate::microsoft_teams::TeamsApi>) {
+    let api: &'static dyn crate::microsoft_teams::TeamsApi = Box::leak(api);
+    TEST_TEAMS_API.with(|cell| *cell.borrow_mut() = Some(api));
 }

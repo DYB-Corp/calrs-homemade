@@ -685,6 +685,14 @@ pub(super) async fn decline_booking_by_token(
         webhooks::Context::declined(reason.clone()),
     )
     .await;
+    // After the webhook, as calendar deletes are slow work.
+    if let Ok(Some(uid)) = sqlx::query_scalar::<_, String>("SELECT uid FROM bookings WHERE id = ?")
+        .bind(&bid)
+        .fetch_optional(&state.pool)
+        .await
+    {
+        release_declined_teams_meeting(&state.pool, &state.secret_key, &uid).await;
+    }
 
     // Send decline notification to guest
     if let Ok(Some(smtp_config)) =
@@ -2311,10 +2319,18 @@ pub(super) async fn guest_reschedule_booking(
     if needs_approval {
         // Guest-initiated reschedule on requires_confirmation event → pending.
         // Delete the prior CalDAV event (it will be re-pushed if/when the host approves),
-        // and clear caldav_calendar_href on the booking so the sync orphan sweep does not
+        // except a Microsoft Teams meeting, kept below; and clear caldav_calendar_href on the booking so the sync orphan sweep does not
         // race the approval flow and cancel this pending booking before the host clicks
         // approve. See cancel_orphaned_bookings in src/commands/sync.rs.
-        if caldav_href.is_some() {
+        if crate::microsoft_teams::exchange_invites_guests(&state.pool, &uid).await {
+            // A Microsoft Teams meeting stays while the host decides:
+            // deleting it would have Exchange send the guests a
+            // cancellation, and a new meeting (a new link) at approval. The
+            // approval moves it to the new time; a decline or an expiry
+            // deletes it, and Exchange cancels it then. The copies stay
+            // where they are, href included, so the orphan sweep still
+            // finds the event it was written to.
+        } else if caldav_href.is_some() {
             // Deletes from the calendar(s) the event actually lives on:
             // assigned member, every member for collective, else owner,
             // including the legacy fallback for pre-#147 bookings whose

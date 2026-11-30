@@ -47,6 +47,9 @@ pub(super) enum WritePlan {
     /// meeting on their calendar: it stays where it was created, on a chosen
     /// Google calendar (`on_destination`) or on the source setting.
     Meet { on_destination: bool },
+    /// The host holds the booking's Microsoft Teams meeting, likewise
+    /// written where it was created and never moved.
+    Teams { on_destination: bool },
 }
 
 impl WritePlan {
@@ -58,6 +61,9 @@ impl WritePlan {
             self,
             WritePlan::Destination
                 | WritePlan::Meet {
+                    on_destination: true
+                }
+                | WritePlan::Teams {
                     on_destination: true
                 }
         )
@@ -135,6 +141,33 @@ pub(super) async fn host_write_sources(
     booking_uid: &str,
     user_id: &str,
 ) -> (Vec<WriteSourceRow>, WritePlan) {
+    if let Some(meeting) = crate::microsoft_teams::recorded_meeting(pool, booking_uid)
+        .await
+        .filter(|m| m.user_id == user_id)
+    {
+        let default = default_write_sources(pool, user_id).await;
+        if default
+            .iter()
+            .any(|row| row.0 == meeting.source_id && row.4 == meeting.calendar_id)
+        {
+            return (
+                default,
+                WritePlan::Teams {
+                    on_destination: false,
+                },
+            );
+        }
+        if let Some(row) = source_row(pool, user_id, &meeting.source_id, &meeting.calendar_id).await
+        {
+            return (
+                vec![row],
+                WritePlan::Teams {
+                    on_destination: true,
+                },
+            );
+        }
+        // Its source is gone: the copy goes where any other would.
+    }
     if crate::google_meet::holds_the_meet(pool, booking_uid, user_id).await {
         if let Some((source_id, href)) =
             crate::google_meet::meet_destination_calendar(pool, booking_uid, user_id).await

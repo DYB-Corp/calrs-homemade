@@ -167,7 +167,7 @@ pub(super) async fn resolve_booking_location(
     {
         return Some(v);
     }
-    // Meet mint failed: still show a label so confirmation and email are
+    // Meet or Teams link missing: still show a label so confirmation and email are
     // not missing the location the booking page promised.
     if confirmed {
         let loc_type: Option<String> =
@@ -177,7 +177,16 @@ pub(super) async fn resolve_booking_location(
                 .await
                 .ok()
                 .flatten();
-        if loc_type.as_deref() == Some(meeting::LOCATION_TYPE_GOOGLE_MEET) {
+        let label: Option<fn(&str) -> String> = match loc_type.as_deref() {
+            Some(meeting::LOCATION_TYPE_GOOGLE_MEET) => {
+                Some(crate::google_meet::failed_mint_location_label)
+            }
+            Some(meeting::LOCATION_TYPE_MICROSOFT_TEAMS) => {
+                Some(crate::microsoft_teams::failed_mint_location_label)
+            }
+            _ => None,
+        };
+        if let Some(label) = label {
             let lang: Option<Option<String>> =
                 sqlx::query_scalar("SELECT language FROM bookings WHERE id = ?")
                     .bind(booking_id)
@@ -185,16 +194,16 @@ pub(super) async fn resolve_booking_location(
                     .await
                     .ok()
                     .flatten();
-            return Some(crate::google_meet::failed_mint_location_label(
-                lang.flatten().as_deref().unwrap_or("en"),
-            ));
+            return Some(label(lang.flatten().as_deref().unwrap_or("en")));
         }
     }
     None
 }
 
 /// Reject `google_meet` unless every scheduling-relevant host has Google
-/// Calendar OAuth2 connected with a write-back calendar selected.
+/// Calendar OAuth2 connected with a write-back calendar selected, and
+/// `microsoft_teams` unless every one has a Microsoft 365 work or school
+/// calendar connected the same way.
 pub(super) async fn google_meet_location_error(
     pool: &SqlitePool,
     location_type: &str,
@@ -202,11 +211,55 @@ pub(super) async fn google_meet_location_error(
     team_id: Option<&str>,
     event_type_id: Option<&str>,
 ) -> Option<String> {
-    if location_type != meeting::LOCATION_TYPE_GOOGLE_MEET {
-        return None;
+    match location_type {
+        meeting::LOCATION_TYPE_GOOGLE_MEET => {
+            crate::google_meet::google_meet_prereq_error(
+                pool,
+                personal_user_id,
+                team_id,
+                event_type_id,
+            )
+            .await
+        }
+        meeting::LOCATION_TYPE_MICROSOFT_TEAMS => {
+            crate::microsoft_teams::teams_prereq_error(
+                pool,
+                personal_user_id,
+                team_id,
+                event_type_id,
+            )
+            .await
+        }
+        _ => None,
     }
-    crate::google_meet::google_meet_prereq_error(pool, personal_user_id, team_id, event_type_id)
-        .await
+}
+
+/// Whether the owner of a dynamic group booking can hold its generated
+/// meeting, and the error strings to show when they cannot.
+pub(super) async fn dynamic_group_meeting_unavailable(
+    pool: &SqlitePool,
+    location_type: &str,
+    owner_user_id: &str,
+) -> Option<(&'static str, &'static str)> {
+    match location_type {
+        meeting::LOCATION_TYPE_GOOGLE_MEET
+            if !crate::google_meet::user_has_google_writeback(pool, owner_user_id).await =>
+        {
+            Some((
+                "google-meet-unavailable-title",
+                "google-meet-dynamic-group-unavailable",
+            ))
+        }
+        meeting::LOCATION_TYPE_MICROSOFT_TEAMS
+            if !crate::microsoft_teams::user_has_teams_writeback(pool, owner_user_id).await =>
+        {
+            Some((
+                "microsoft-teams-unavailable-title",
+                "microsoft-teams-dynamic-group-unavailable",
+            ))
+        }
+        _ => None,
+    }
 }
 
 /// Dynamic-group Google Meet gate: only the event type owner (first
@@ -219,14 +272,10 @@ pub(super) async fn dynamic_group_google_meet_error_page(
     location_type: &str,
     owner_user_id: &str,
 ) -> Option<Html<String>> {
-    if location_type != meeting::LOCATION_TYPE_GOOGLE_MEET {
-        return None;
-    }
-    if crate::google_meet::user_has_google_writeback(&state.pool, owner_user_id).await {
-        return None;
-    }
-    let title = crate::i18n::translate(lang, "google-meet-unavailable-title", None);
-    let message = crate::i18n::translate(lang, "google-meet-dynamic-group-unavailable", None);
+    let (title_key, message_key) =
+        dynamic_group_meeting_unavailable(&state.pool, location_type, owner_user_id).await?;
+    let title = crate::i18n::translate(lang, title_key, None);
+    let message = crate::i18n::translate(lang, message_key, None);
     let tmpl = match state.templates.get_template("booking_action_error.html") {
         Ok(t) => t,
         Err(e) => return Some(internal_error_html("internal", &e)),
@@ -1285,11 +1334,11 @@ async fn handle_dynamic_group_booking(
         .into_response();
     }
 
-    if loc_type == meeting::LOCATION_TYPE_GOOGLE_MEET
-        && !crate::google_meet::user_has_google_writeback(&state.pool, &owner_user_id).await
+    if let Some((title_key, message_key)) =
+        dynamic_group_meeting_unavailable(&state.pool, &loc_type, &owner_user_id).await
     {
-        let title = crate::i18n::translate(lang, "google-meet-unavailable-title", None);
-        let message = crate::i18n::translate(lang, "google-meet-dynamic-group-unavailable", None);
+        let title = crate::i18n::translate(lang, title_key, None);
+        let message = crate::i18n::translate(lang, message_key, None);
         return render_booking_action_error_in(state, lang, &title, &message);
     }
 

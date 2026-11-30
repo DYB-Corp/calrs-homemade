@@ -79,7 +79,9 @@ pub(crate) use calendar_push::{
     booking_additional_attendees, booking_attendee_languages, booking_guest_input,
     booking_ics_sequence, with_invite_holders, GuestInput,
 };
-pub(crate) use calendar_push::{caldav_delete_booking, claimant_delete_booking};
+pub(crate) use calendar_push::{
+    caldav_delete_booking, claimant_delete_booking, release_declined_teams_meeting,
+};
 use dashboard::*;
 use directory::*;
 use event_types::*;

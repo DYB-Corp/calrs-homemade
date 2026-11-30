@@ -889,6 +889,7 @@ fn every_booking_details_literal_decides_on_the_answers() {
         }
     }
     files.push(std::path::PathBuf::from("src/google_meet.rs"));
+    files.push(std::path::PathBuf::from("src/microsoft_teams.rs"));
 
     let mut offenders = Vec::new();
     for path in files {

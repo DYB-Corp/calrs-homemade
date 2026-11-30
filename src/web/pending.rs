@@ -183,6 +183,16 @@ pub(super) async fn sweep_pending_requests(
             bid.clone(),
         );
         spawn_emails(async move {
+            // A kept Microsoft Teams meeting (a reschedule awaiting
+            // approval) is deleted here, off the loop: a Graph call.
+            if let Ok(Some(uid)) =
+                sqlx::query_scalar::<_, String>("SELECT uid FROM bookings WHERE id = ?")
+                    .bind(&bid)
+                    .fetch_optional(&pool)
+                    .await
+            {
+                super::release_declined_teams_meeting(&pool, &key, &uid).await;
+            }
             notify_pending_expired(&pool, &key, smtp.as_ref(), &bid).await;
         });
         sweep.expired += 1;

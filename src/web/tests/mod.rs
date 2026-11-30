@@ -34,6 +34,7 @@ mod hosts;
 mod invites;
 mod landing;
 mod mcp;
+mod microsoft_teams;
 mod oauth;
 mod organizer;
 mod overview_stats;

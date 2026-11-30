@@ -895,6 +895,7 @@ fn guest_facing_code_never_reads_host_notes() {
         "src/web/booking.rs",
         "src/web/branding.rs",
         "src/google_meet.rs",
+        "src/microsoft_teams.rs",
         "src/resources.rs",
     ]
     .into_iter()

@@ -259,6 +259,73 @@ pub(super) async fn push_to_sources(
         source_name,
     ) in sources
     {
+        // The host's Microsoft Teams meeting: Exchange's event, sent to the
+        // guests. Rewriting it would wipe its Teams join block and reset its
+        // attendees' answers, so only its times are moved, which Exchange
+        // forwards to them as an update.
+        if crate::microsoft_teams::should_skip_graph_put(
+            pool,
+            booking_uid,
+            user_id,
+            source_id,
+            calendar_href,
+        )
+        .await
+        {
+            let stored_href: Option<Option<String>> =
+                sqlx::query_scalar("SELECT caldav_calendar_href FROM bookings WHERE uid = ?")
+                    .bind(booking_uid)
+                    .fetch_optional(pool)
+                    .await
+                    .ok()
+                    .flatten();
+            // First confirm: the meeting was just created at these times.
+            if stored_href
+                .flatten()
+                .as_deref()
+                .is_some_and(|href| !href.trim().is_empty())
+            {
+                match crate::microsoft_teams::patch_meeting_times(
+                    pool,
+                    key,
+                    booking_uid,
+                    details,
+                    super::meeting::teams_api(),
+                )
+                .await
+                {
+                    Ok(moved) => {
+                        tracing::info!(uid = %booking_uid, moved, "microsoft teams: meeting times checked, event left as Exchange wrote it")
+                    }
+                    Err(e) => {
+                        // A write-back failure like any other: retried,
+                        // and the host alerted when it keeps failing.
+                        tracing::warn!(uid = %booking_uid, error = format!("{e:#}"), "microsoft teams: could not move the meeting");
+                        failures.push(PushFailure {
+                            message: format!("{source_name}: {e:#}"),
+                            refusal: None,
+                        });
+                    }
+                }
+            }
+            // The event is on this calendar: record it exactly as a write
+            // would, so cancellation deletes it and the orphan sweep sees it.
+            if owner == CopyOwner::Host {
+                let _ = sqlx::query(
+                    "UPDATE bookings SET caldav_calendar_href = ?, caldav_source_id = ? WHERE uid = ?",
+                )
+                .bind(calendar_href)
+                .bind(source_id)
+                .bind(booking_uid)
+                .execute(pool)
+                .await;
+            }
+            if track {
+                record_copy(pool, booking_uid, user_id, source_id, calendar_href).await;
+            }
+            preserved_meet_href = true;
+            continue;
+        }
         if crate::google_meet::should_skip_caldav_put(
             pool,
             booking_uid,
@@ -575,9 +642,25 @@ async fn caldav_delete_for_user(
     .await;
 }
 
+/// Delete the Microsoft Teams meeting of a request that was just declined
+/// or expired, with every other copy: a guest reschedule awaiting approval
+/// keeps the meeting (see `guest_reschedule_booking`), and nothing else ends
+/// a pending request's calendar events, since a new request never has any.
+/// Exchange sends the guests the cancellation. No-op for every other booking.
+pub(crate) async fn release_declined_teams_meeting(
+    pool: &SqlitePool,
+    key: &[u8; 32],
+    booking_uid: &str,
+) {
+    let Some(meeting) = crate::microsoft_teams::recorded_meeting(pool, booking_uid).await else {
+        return;
+    };
+    caldav_delete_booking(pool, key, &meeting.user_id, booking_uid).await;
+}
+
 /// The user who claimed a booking, when their copy of it is calrs's to
-/// write and delete (#269): not when they own its Google Meet event, the
-/// only copy of the meeting on their calendar.
+/// write and delete (#269): not when they own its Google Meet event or its
+/// Microsoft Teams meeting, the only copy of the meeting on their calendar.
 pub(super) async fn booking_claimant(pool: &SqlitePool, booking_uid: &str) -> Option<String> {
     let claimant: String =
         sqlx::query_scalar("SELECT claimed_by_user_id FROM bookings WHERE uid = ?")
@@ -586,7 +669,9 @@ pub(super) async fn booking_claimant(pool: &SqlitePool, booking_uid: &str) -> Op
             .await
             .unwrap_or(None)
             .flatten()?;
-    if crate::google_meet::holds_the_meet(pool, booking_uid, &claimant).await {
+    if crate::google_meet::holds_the_meet(pool, booking_uid, &claimant).await
+        || crate::microsoft_teams::holds_the_meeting(pool, booking_uid, &claimant).await
+    {
         return None;
     }
     Some(claimant)
