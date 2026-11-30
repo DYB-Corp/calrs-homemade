@@ -691,3 +691,95 @@ async fn public_pages_and_the_form_name_microsoft_teams() {
     );
     assert!(form.contains("meeting-teams-hint"));
 }
+
+// --- Emails: no competing invitation ---
+
+fn has_calendar_file(mail: &str) -> bool {
+    mail.contains("text/calendar")
+}
+
+fn says(mail: &str, key: &str) -> bool {
+    mail.contains(&crate::i18n::translate("en", key, None))
+}
+
+#[tokio::test]
+async fn guests_get_no_calendar_file_beside_the_outlook_invitation() {
+    let (app, pool, _, et_id) = setup_test_app().await;
+    let (port, mails) = spawn_capturing_mta().await;
+    use_capturing_mta(&pool, port).await;
+    let host = test_user(&pool).await;
+    connect_microsoft(&pool, &host).await;
+    use_teams(&pool, &et_id).await;
+    FakeGraph::install(true);
+    let (id, _) = book(&app, &pool, &et_id).await;
+
+    for guest in ["guest@test.com", "colleague@test.com"] {
+        let sent = settled_mails_to(&mails, guest).await;
+        assert_eq!(sent.len(), 1, "{guest}");
+        assert!(!has_calendar_file(&sent[0]), "{guest}: {}", sent[0]);
+        assert!(says(&sent[0], "email-teams-invite-separate"), "{guest}");
+    }
+    // The guest's confirmation shows the link (the attendees' copy shows no
+    // location, as for every location type; Outlook's invitation has it).
+    assert!(settled_mails_to(&mails, "guest@test.com").await[0].contains("teams.microsoft.com"));
+    // The host organizes the meeting: their email keeps its file.
+    let host_mail = settled_mails_to(&mails, "test@example.com").await;
+    assert!(host_mail.iter().any(|m| has_calendar_file(m)));
+
+    // A reschedule: the update comes from Outlook.
+    let token = row(&pool, &id).await.reschedule_token.unwrap();
+    mails.lock().unwrap().clear();
+    reschedule(&app, &token).await;
+    for guest in ["guest@test.com", "colleague@test.com"] {
+        let sent = settled_mails_to(&mails, guest).await;
+        assert!(!sent.is_empty(), "{guest}");
+        for mail in &sent {
+            assert!(!has_calendar_file(mail), "{guest}: {mail}");
+        }
+        assert!(
+            sent.iter().any(|m| says(m, "email-teams-update-separate")),
+            "{guest}"
+        );
+    }
+
+    // A cancellation: so does the cancellation.
+    let cancel_token: String = sqlx::query_scalar("SELECT cancel_token FROM bookings WHERE id = ?")
+        .bind(&id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    mails.lock().unwrap().clear();
+    let csrf = "csrf-teams-cancel-mail";
+    app.clone()
+        .oneshot(post_form_unauthed(
+            &format!("/booking/cancel/{cancel_token}"),
+            csrf,
+            &format!("_csrf={csrf}"),
+        ))
+        .await
+        .unwrap();
+    for guest in ["guest@test.com", "colleague@test.com"] {
+        let sent = settled_mails_to(&mails, guest).await;
+        assert_eq!(sent.len(), 1, "{guest}");
+        assert!(!has_calendar_file(&sent[0]), "{guest}: {}", sent[0]);
+        assert!(says(&sent[0], "email-teams-cancel-separate"), "{guest}");
+    }
+}
+
+#[tokio::test]
+async fn without_a_meeting_the_guests_keep_the_calendar_file() {
+    let (app, pool, _, et_id) = setup_test_app().await;
+    let (port, mails) = spawn_capturing_mta().await;
+    use_capturing_mta(&pool, port).await;
+    let host = test_user(&pool).await;
+    connect_microsoft(&pool, &host).await;
+    use_teams(&pool, &et_id).await;
+    FakeGraph::install(false);
+    book(&app, &pool, &et_id).await;
+    for guest in ["guest@test.com", "colleague@test.com"] {
+        let sent = settled_mails_to(&mails, guest).await;
+        assert_eq!(sent.len(), 1, "{guest}");
+        assert!(has_calendar_file(&sent[0]), "{guest}");
+        assert!(!says(&sent[0], "email-teams-invite-separate"), "{guest}");
+    }
+}

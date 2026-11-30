@@ -2779,7 +2779,7 @@ pub(crate) async fn cancel_orphaned_booking(
         guest_timezone,
         host_name,
         host_email,
-        uid: booking_uid,
+        uid: booking_uid.clone(),
         reason: Some(crate::email::calendar_deleted_reason(
             guest_language.as_deref(),
         )),
@@ -2787,6 +2787,7 @@ pub(crate) async fn cancel_orphaned_booking(
         guest_language,
         host_timezone: host_timezone.unwrap_or_default(),
         sequence,
+        outlook_invites: crate::microsoft_teams::exchange_invites_guests(pool, &booking_uid).await,
         guest_footer: crate::email::guest_footer_for_booking(pool, &booking_id).await,
         ..Default::default()
     };

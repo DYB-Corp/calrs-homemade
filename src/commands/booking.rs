@@ -459,6 +459,10 @@ pub async fn run(pool: &SqlitePool, key: &[u8; 32], cmd: BookingCommands) -> Res
                         additional_attendees: vec![],
                         host_language: crate::email::supported_language(host_language),
                         host_timezone: host_timezone.unwrap_or_default(),
+                        outlook_invites: crate::microsoft_teams::exchange_invites_guests(
+                            pool, &uid,
+                        )
+                        .await,
                         guest_footer: crate::email::guest_footer(pool, &et_id).await,
                         // The host books from the CLI: no booking questions.
                         answers: Vec::new(),
@@ -680,7 +684,7 @@ pub async fn run(pool: &SqlitePool, key: &[u8; 32], cmd: BookingCommands) -> Res
                                 guest_timezone: guest_timezone.clone(),
                                 host_name,
                                 host_email,
-                                uid,
+                                uid: uid.clone(),
                                 reason,
                                 cancelled_by_host: true,
                                 guest_language: crate::email::stored_booking_language(
@@ -690,6 +694,10 @@ pub async fn run(pool: &SqlitePool, key: &[u8; 32], cmd: BookingCommands) -> Res
                                 host_language: crate::email::supported_language(host_language),
                                 host_timezone: host_timezone.unwrap_or_default(),
                                 sequence,
+                                outlook_invites: crate::microsoft_teams::exchange_invites_guests(
+                                    pool, &uid,
+                                )
+                                .await,
                                 guest_footer: crate::email::guest_footer_for_booking(
                                     pool, &full_id,
                                 )

@@ -743,3 +743,33 @@ fn the_shared_ics_leaves_out_what_only_the_host_reads() {
         assert!(!shared.contains(secret), "{secret} in {shared}");
     }
 }
+
+#[test]
+fn a_claimant_keeps_the_calendar_file_exchange_never_sends_them() {
+    let details = crate::email::BookingDetails {
+        outlook_invites: true,
+        additional_attendees: vec!["colleague@example.com".into(), "watcher@example.com".into()],
+        // Listed with a language: the watcher who claimed the booking.
+        attendee_languages: vec![("watcher@example.com".into(), Some("fr".into()))],
+        ..Default::default()
+    };
+    assert!(
+        crate::email::attendee_booking_details(&details, "colleague@example.com").outlook_invites
+    );
+    assert!(
+        !crate::email::attendee_booking_details(&details, "watcher@example.com").outlook_invites
+    );
+    let cancelled = crate::email::CancellationDetails {
+        outlook_invites: true,
+        attendee_languages: details.attendee_languages.clone(),
+        ..Default::default()
+    };
+    assert!(
+        crate::email::attendee_cancellation_details(&cancelled, "colleague@example.com")
+            .outlook_invites
+    );
+    assert!(
+        !crate::email::attendee_cancellation_details(&cancelled, "watcher@example.com")
+            .outlook_invites
+    );
+}

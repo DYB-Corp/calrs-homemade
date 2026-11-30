@@ -19,6 +19,35 @@ fn answer_plain_lines(lang: &str, answers: &[BookingAnswer]) -> String {
 
 // --- Email senders ---
 
+/// The invite (or CANCEL) a guest-side email attaches, unless Exchange sent
+/// them its own Microsoft Teams invitation (`outlook_invites`): a second
+/// calendar file, under a UID Exchange does not share, would put the
+/// meeting in their calendar twice.
+fn guest_calendar_file(
+    outlook_invites: bool,
+    name: &'static str,
+    ics: impl FnOnce() -> String,
+    method: &'static str,
+) -> Option<(&'static str, String, &'static str)> {
+    (!outlook_invites).then(|| (name, ics(), method))
+}
+
+/// The footer note of a guest-side email, as (plain, html): what is
+/// attached, or, for a Microsoft Teams meeting, that Outlook sends it.
+fn guest_calendar_note(
+    lang: &str,
+    outlook_invites: bool,
+    attached: (&str, &str),
+    from_outlook: &str,
+) -> (String, String) {
+    if outlook_invites {
+        let note = t(lang, from_outlook);
+        (note.clone(), note)
+    } else {
+        (t(lang, attached.0), t(lang, attached.1))
+    }
+}
+
 /// Send booking confirmation to the guest
 pub async fn send_guest_confirmation(
     config: &SmtpConfig,
@@ -59,8 +88,15 @@ pub async fn send_guest_confirmation_ex(
     let label_with = t(lang, "confirmed-detail-with");
     let label_location = t(lang, "confirmed-detail-location");
     let label_notes = t(lang, "confirmed-detail-notes");
-    let ics_attached_plain = t(lang, "email-confirm-ics-attached-plain");
-    let ics_attached_html = t(lang, "email-confirm-ics-attached-html");
+    let (ics_attached_plain, ics_attached_html) = guest_calendar_note(
+        lang,
+        details.outlook_invites,
+        (
+            "email-confirm-ics-attached-plain",
+            "email-confirm-ics-attached-html",
+        ),
+        "email-teams-invite-separate",
+    );
     let signature = t(lang, "email-signature");
 
     // Notice-window policy lines, mentioned just before the cancel link in
@@ -209,11 +245,6 @@ pub async fn send_guest_confirmation_ex(
 
     let body = build_multipart_body(&plain, &html);
 
-    let ics_attachment = Attachment::new("invite.ics".to_string()).body(
-        ics,
-        ContentType::parse("text/calendar; method=REQUEST; charset=UTF-8")?,
-    );
-
     let subject = ta(
         lang,
         "email-confirm-subject",
@@ -223,12 +254,20 @@ pub async fn send_guest_confirmation_ex(
     let email = config
         .message_from(Sender::host_of(details))?
         .to(to)
-        .subject(subject)
-        .multipart(
+        .subject(subject);
+    let email = if details.outlook_invites {
+        email.multipart(MultiPart::mixed().multipart(body))?
+    } else {
+        let ics_attachment = Attachment::new("invite.ics".to_string()).body(
+            ics,
+            ContentType::parse("text/calendar; method=REQUEST; charset=UTF-8")?,
+        );
+        email.multipart(
             MultiPart::mixed()
                 .multipart(body)
                 .singlepart(ics_attachment),
-        )?;
+        )?
+    };
 
     send_email(config, email).await
 }
@@ -293,7 +332,12 @@ async fn send_guest_attendee_copies(
                     },
                     to,
                     compose(&copy, lang),
-                    Some(("invite.ics", generate_ics(details, "REQUEST"), "REQUEST")),
+                    guest_calendar_file(
+                        copy.outlook_invites,
+                        "invite.ics",
+                        || generate_ics(details, "REQUEST"),
+                        "REQUEST",
+                    ),
                 )
                 .await
             }
@@ -311,6 +355,15 @@ async fn send_guest_attendee_copies(
 /// a booking, in `lang`: the booking's language, since the guest invited
 /// them, unless the attendee is a calrs user with a saved one.
 pub(super) fn compose_attendee_confirmation(details: &BookingDetails, lang: &str) -> ComposedEmail {
+    let note = guest_calendar_note(
+        lang,
+        details.outlook_invites,
+        (
+            "email-confirm-ics-attached-plain",
+            "email-confirm-ics-attached-html",
+        ),
+        "email-teams-invite-separate",
+    );
     let time_display = format!(
         "{} \u{2013} {} ({})",
         details.start_time, details.end_time, details.guest_timezone
@@ -346,8 +399,8 @@ pub(super) fn compose_attendee_confirmation(details: &BookingDetails, lang: &str
             ),
         ],
         plain_lines: vec![],
-        footer_plain: Some(t(lang, "email-confirm-ics-attached-plain")),
-        footer_html: Some(t(lang, "email-confirm-ics-attached-html")),
+        footer_plain: Some(note.0),
+        footer_html: Some(note.1),
         actions: vec![],
     }
     .compose()
@@ -362,6 +415,15 @@ pub(super) fn compose_attendee_reschedule(
     previous: Option<(&str, &str)>,
     lang: &str,
 ) -> ComposedEmail {
+    let note = guest_calendar_note(
+        lang,
+        details.outlook_invites,
+        (
+            "email-rescheduled-ics-attached-plain",
+            "email-rescheduled-ics-attached-html",
+        ),
+        "email-teams-update-separate",
+    );
     let time_display = format!(
         "{} \u{2013} {} ({})",
         details.start_time, details.end_time, details.guest_timezone
@@ -402,8 +464,8 @@ pub(super) fn compose_attendee_reschedule(
         accent: "#d97706",
         rows,
         plain_lines: vec![],
-        footer_plain: Some(t(lang, "email-rescheduled-ics-attached-plain")),
-        footer_html: Some(t(lang, "email-rescheduled-ics-attached-html")),
+        footer_plain: Some(note.0),
+        footer_html: Some(note.1),
         actions: vec![],
     }
     .compose()
@@ -697,7 +759,12 @@ pub async fn send_guest_attendee_cancellations(
                     },
                     to,
                     compose_attendee_cancellation(&copy, lang),
-                    Some(("cancel.ics", generate_cancel_ics(details), "CANCEL")),
+                    guest_calendar_file(
+                        copy.outlook_invites,
+                        "cancel.ics",
+                        || generate_cancel_ics(details),
+                        "CANCEL",
+                    ),
                 )
                 .await
             }
@@ -720,6 +787,15 @@ pub(super) fn compose_attendee_cancellation(
     details: &CancellationDetails,
     lang: &str,
 ) -> ComposedEmail {
+    let cancel_note = guest_calendar_note(
+        lang,
+        details.outlook_invites,
+        (
+            "email-cancel-ics-attached-plain",
+            "email-cancel-ics-attached-html",
+        ),
+        "email-teams-cancel-separate",
+    );
     let mut rows = vec![row(t(lang, "confirmed-detail-event"), &details.event_title)];
     if !details.reschedule_pending {
         let time_display = if details.guest_timezone.is_empty() {
@@ -768,8 +844,8 @@ pub(super) fn compose_attendee_cancellation(
         accent: "#dc2626",
         rows,
         plain_lines: vec![],
-        footer_plain: Some(t(lang, "email-cancel-ics-attached-plain")),
-        footer_html: Some(t(lang, "email-cancel-ics-attached-html")),
+        footer_plain: Some(cancel_note.0),
+        footer_html: Some(cancel_note.1),
         actions: vec![],
     }
     .compose()
@@ -959,16 +1035,29 @@ pub async fn send_guest_decline_notice(
 fn withdrawn_invite(details: &CancellationDetails) -> Option<(&'static str, String, &'static str)> {
     details
         .invite_sent
-        .then(|| ("cancel.ics", generate_cancel_ics(details), "CANCEL"))
+        .then(|| {
+            guest_calendar_file(
+                details.outlook_invites,
+                "cancel.ics",
+                || generate_cancel_ics(details),
+                "CANCEL",
+            )
+        })
+        .flatten()
 }
 
 /// The "calendar cancellation attached" note for `withdrawn_invite`, as
 /// (plain, html).
 fn withdrawn_invite_note(lang: &str, details: &CancellationDetails) -> Option<(String, String)> {
     details.invite_sent.then(|| {
-        (
-            t(lang, "email-cancel-ics-attached-plain"),
-            t(lang, "email-cancel-ics-attached-html"),
+        guest_calendar_note(
+            lang,
+            details.outlook_invites,
+            (
+                "email-cancel-ics-attached-plain",
+                "email-cancel-ics-attached-html",
+            ),
+            "email-teams-cancel-separate",
         )
     })
 }
@@ -1415,7 +1504,7 @@ pub async fn send_guest_reschedule_notification(
         sender,
         to,
         mail,
-        Some(("invite.ics", ics, "REQUEST")),
+        guest_calendar_file(details.outlook_invites, "invite.ics", || ics, "REQUEST"),
     )
     .await
 }
@@ -1425,6 +1514,15 @@ pub(super) fn compose_guest_reschedule_notification(
     cancel_url: Option<&str>,
     reschedule_url: Option<&str>,
 ) -> ComposedEmail {
+    let note = guest_calendar_note(
+        lang_or_en(details.guest_language.as_deref()),
+        details.outlook_invites,
+        (
+            "email-rescheduled-ics-attached-plain",
+            "email-rescheduled-ics-attached-html",
+        ),
+        "email-teams-update-separate",
+    );
     let lang = lang_or_en(details.guest_language.as_deref());
     let new_time_display = format!(
         "{} \u{2013} {} ({})",
@@ -1499,8 +1597,8 @@ pub(super) fn compose_guest_reschedule_notification(
         accent: "#d97706",
         rows,
         plain_lines,
-        footer_plain: Some(t(lang, "email-rescheduled-ics-attached-plain")),
-        footer_html: Some(t(lang, "email-rescheduled-ics-attached-html")),
+        footer_plain: Some(note.0),
+        footer_html: Some(note.1),
         actions,
     }
     .compose()
@@ -1533,7 +1631,12 @@ pub async fn send_guest_reschedule_approved(
         Sender::host_of(details),
         to,
         mail,
-        Some(("invite.ics", generate_ics(details, "REQUEST"), "REQUEST")),
+        guest_calendar_file(
+            details.outlook_invites,
+            "invite.ics",
+            || generate_ics(details, "REQUEST"),
+            "REQUEST",
+        ),
     )
     .await
 }
@@ -1611,8 +1714,15 @@ pub(super) fn compose_guest_reschedule_approved(
             color: "#dc2626".to_string(),
         });
     }
-    let mut footer_plain = t(lang, "email-rescheduled-ics-attached-plain");
-    let mut footer_html = t(lang, "email-rescheduled-ics-attached-html");
+    let (mut footer_plain, mut footer_html) = guest_calendar_note(
+        lang,
+        details.outlook_invites,
+        (
+            "email-rescheduled-ics-attached-plain",
+            "email-rescheduled-ics-attached-html",
+        ),
+        "email-teams-update-separate",
+    );
     for line in &notice_lines {
         footer_plain.push('\n');
         footer_plain.push_str(line);

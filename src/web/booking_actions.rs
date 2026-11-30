@@ -426,6 +426,7 @@ pub(super) async fn approve_booking_by_token(
         resource_name: booking_resource_label(&state.pool, &uid).await,
         sequence: booking_ics_sequence(&state.pool, &uid).await,
         attendee_languages,
+        outlook_invites: crate::microsoft_teams::exchange_invites_guests(&state.pool, &uid).await,
         guest_footer: crate::email::guest_footer(&state.pool, &event_type_id).await,
     };
 
@@ -739,6 +740,11 @@ pub(super) async fn decline_booking_by_token(
                 Some(uid) => booking_ics_sequence(&state.pool, uid).await,
                 None => 0,
             },
+            outlook_invites: crate::microsoft_teams::exchange_invites_guests(
+                &state.pool,
+                booking_uid.as_deref().unwrap_or_default(),
+            )
+            .await,
             guest_footer: crate::email::guest_footer_for_booking(&state.pool, &bid).await,
             ..Default::default()
         };
@@ -966,6 +972,8 @@ pub(super) async fn booking_ics(
         sequence: booking_ics_sequence(&state.pool, &uid).await,
         // A calendar download, not an email.
         guest_footer: None,
+        // Host-side copy: Exchange invites nobody it is sent to.
+        outlook_invites: false,
         // It reaches the guest's own calendar, and whoever they forward it
         // to: the answers stay in the emails (#210).
         answers: Vec::new(),
@@ -1285,13 +1293,14 @@ pub(super) async fn guest_cancel_booking(
         guest_timezone,
         host_name: host_name.clone(),
         host_email,
-        uid,
+        uid: uid.clone(),
         reason: reason.clone(),
         cancelled_by_host: false,
         guest_language,
         host_language: crate::email::supported_language(host_language),
         host_timezone: stored_tz.name().to_string(),
         sequence,
+        outlook_invites: crate::microsoft_teams::exchange_invites_guests(&state.pool, &uid).await,
         guest_footer: crate::email::guest_footer(&state.pool, &et_id).await,
         ..Default::default()
     };
@@ -2382,6 +2391,8 @@ pub(super) async fn guest_reschedule_booking(
                 additional_attendees: Vec::new(),
                 // Host-only email: the guest footer is for guests.
                 guest_footer: None,
+                // The host's approval request: no guest reads it.
+                outlook_invites: false,
             };
 
             // Send guest pending notice with new tokens
@@ -2418,6 +2429,8 @@ pub(super) async fn guest_reschedule_booking(
                 guest_language: booking_language,
                 host_timezone: host_tz.name().to_string(),
                 resource_name: booking_resource_label(&state.pool, &uid).await,
+                outlook_invites: crate::microsoft_teams::exchange_invites_guests(&state.pool, &uid)
+                    .await,
                 guest_footer: crate::email::guest_footer_for_booking(&state.pool, &booking_id)
                     .await,
                 // A reschedule request: the guest's answers were in the
@@ -2483,6 +2496,8 @@ pub(super) async fn guest_reschedule_booking(
             host_timezone: host_tz.name().to_string(),
             sequence: booking_ics_sequence(&state.pool, &uid).await,
             attendee_languages,
+            outlook_invites: crate::microsoft_teams::exchange_invites_guests(&state.pool, &uid)
+                .await,
             guest_footer: crate::email::guest_footer_for_booking(&state.pool, &booking_id).await,
             ..Default::default()
         };
@@ -2536,6 +2551,7 @@ pub(super) async fn guest_reschedule_booking(
                 guest_language: booking_language,
                 host_language,
                 sequence: push_details.sequence,
+                outlook_invites: push_details.outlook_invites,
                 guest_footer: push_details.guest_footer.clone(),
                 // The guest's moved invite replaces their confirmation one
                 // whole, so it keeps its attendees and notes (#267).
@@ -2974,6 +2990,8 @@ pub(super) async fn host_request_reschedule(
             guest_language: crate::email::stored_booking_language(&state.pool, &bid).await,
             host_timezone: host_tz.name().to_string(),
             guest_footer: crate::email::guest_footer(&state.pool, &et_id).await,
+            // "Pick a new time" carries no calendar file.
+            outlook_invites: false,
             // "Pick a new time": a guest email that is not a confirmation.
             answers: Vec::new(),
             ..Default::default()
@@ -3419,6 +3437,8 @@ pub(super) async fn claim_booking(
         sequence: booking_ics_sequence(&state.pool, &uid).await,
         // The claim confirmation goes to the claimant, not to a guest.
         guest_footer: None,
+        // The claimant's copy: they are staff, never an Exchange attendee.
+        outlook_invites: false,
         ..Default::default()
     };
     if !details.additional_attendees.contains(&claimant_email) {

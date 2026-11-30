@@ -80,14 +80,21 @@ fn is_claimant(languages: &[(String, Option<String>)], email: &str) -> bool {
 }
 
 /// The booking as one additional attendee's copy is composed from it: the
-/// claimant's copy without the guest footer (#223), everyone else's as is.
+/// claimant's copy without the guest footer (#223) and with its calendar
+/// file, everyone else's as is.
 pub(crate) fn attendee_booking_details<'a>(
     details: &'a BookingDetails,
     email: &str,
 ) -> std::borrow::Cow<'a, BookingDetails> {
-    if details.guest_footer.is_some() && is_claimant(&details.attendee_languages, email) {
+    // The claimant is staff: no guest footer (#223), and not invited to a
+    // Microsoft Teams meeting (`microsoft_teams::meeting_attendees`), so
+    // their copy keeps its calendar file.
+    if (details.guest_footer.is_some() || details.outlook_invites)
+        && is_claimant(&details.attendee_languages, email)
+    {
         std::borrow::Cow::Owned(BookingDetails {
             guest_footer: None,
+            outlook_invites: false,
             ..details.clone()
         })
     } else {
@@ -100,9 +107,12 @@ pub(crate) fn attendee_cancellation_details<'a>(
     details: &'a CancellationDetails,
     email: &str,
 ) -> std::borrow::Cow<'a, CancellationDetails> {
-    if details.guest_footer.is_some() && is_claimant(&details.attendee_languages, email) {
+    if (details.guest_footer.is_some() || details.outlook_invites)
+        && is_claimant(&details.attendee_languages, email)
+    {
         std::borrow::Cow::Owned(CancellationDetails {
             guest_footer: None,
+            outlook_invites: false,
             ..details.clone()
         })
     } else {
@@ -158,6 +168,15 @@ pub async fn stored_booking_language(pool: &SqlitePool, booking_id: &str) -> Opt
 
 #[derive(Clone, Default)]
 pub struct BookingDetails {
+    /// Exchange sent the guest and the additional attendees the booking's
+    /// Microsoft Teams invitation (`microsoft_teams::exchange_invites_guests`):
+    /// their emails then carry no `.ics`, which would put the meeting in
+    /// their calendar a second time, but say Outlook sends it. Every
+    /// construction decides it (guard:
+    /// `every_guest_email_details_literal_decides_on_outlook_invites`); host
+    /// emails ignore it.
+    pub outlook_invites: bool,
+
     /// Exact UTC endpoints for new bookings; legacy records use wall-clock fields.
     pub utc_times: Option<(String, String)>,
     pub event_title: String,
@@ -264,6 +283,15 @@ pub enum AnswerReader {
 
 #[derive(Clone, Default)]
 pub struct CancellationDetails {
+    /// Exchange sent the guest and the additional attendees the booking's
+    /// Microsoft Teams invitation (`microsoft_teams::exchange_invites_guests`):
+    /// their emails then carry no `.ics`, which would put the meeting in
+    /// their calendar a second time, but say Outlook sends it. Every
+    /// construction decides it (guard:
+    /// `every_guest_email_details_literal_decides_on_outlook_invites`); host
+    /// emails ignore it.
+    pub outlook_invites: bool,
+
     /// Exact UTC endpoints for new bookings; legacy records use wall-clock fields.
     pub utc_times: Option<(String, String)>,
     pub event_title: String,
@@ -310,6 +338,15 @@ pub struct CancellationDetails {
 
 #[derive(Clone, Default)]
 pub struct RescheduleDetails {
+    /// Exchange sent the guest and the additional attendees the booking's
+    /// Microsoft Teams invitation (`microsoft_teams::exchange_invites_guests`):
+    /// their emails then carry no `.ics`, which would put the meeting in
+    /// their calendar a second time, but say Outlook sends it. Every
+    /// construction decides it (guard:
+    /// `every_guest_email_details_literal_decides_on_outlook_invites`); host
+    /// emails ignore it.
+    pub outlook_invites: bool,
+
     pub old_utc_times: Option<(String, String)>,
     /// Exact UTC endpoints for new bookings; legacy records use wall-clock fields.
     pub utc_times: Option<(String, String)>,

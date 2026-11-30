@@ -455,6 +455,7 @@ pub(super) async fn send_due_reminders(pool: SqlitePool, secret_key: &[u8; 32]) 
             resource_name: booking_resource_label(&pool, uid).await,
             sequence: booking_ics_sequence(&pool, uid).await,
             attendee_languages: Vec::new(),
+            outlook_invites: crate::microsoft_teams::exchange_invites_guests(&pool, uid).await,
             guest_footer: crate::email::guest_footer_for_booking(&pool, bid).await,
         };
 

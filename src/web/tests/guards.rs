@@ -870,6 +870,38 @@ fn every_guest_email_details_literal_sets_the_guest_footer() {
     );
 }
 
+/// Every construction of a guest email's details decides whether Exchange
+/// already sent the guests a Microsoft Teams invitation (`outlook_invites`,
+/// usually `microsoft_teams::exchange_invites_guests`): left to
+/// `..Default::default()`, a new send path would attach a second calendar
+/// file to a Teams booking's emails, and the guest would hold the meeting
+/// twice.
+#[test]
+fn every_guest_email_details_literal_decides_on_outlook_invites() {
+    let mut files = web_source_files();
+    for entry in std::fs::read_dir("src/commands").expect("read src/commands") {
+        let path = entry.expect("dir entry").path();
+        if path.extension().is_some_and(|e| e == "rs") {
+            files.push(path);
+        }
+    }
+    let mut offenders = Vec::new();
+    for path in files {
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        if name == "writeback.rs" || name == "calendar_push.rs" {
+            continue;
+        }
+        let src = std::fs::read_to_string(&path).expect("read source");
+        for (line, ty) in details_literals_without(&src, "outlook_invites", &GUEST_EMAIL_DETAILS) {
+            offenders.push(format!("{}:{line} ({ty})", path.display()));
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "these literals neither set `outlook_invites` nor copy it from another value: {offenders:#?}"
+    );
+}
+
 /// Every `BookingDetails` and `RescheduleDetails` literal outside the email
 /// module decides what to do with the guest's answers to the booking
 /// questions (#210): it sets `answers` (read with `booking_guest_input`, or

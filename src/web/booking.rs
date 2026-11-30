@@ -1127,6 +1127,7 @@ pub(super) async fn book_team(
         resource_name: booking_resource_label(&state.pool, &uid).await,
         sequence: 0,
         attendee_languages: Vec::new(),
+        outlook_invites: crate::microsoft_teams::exchange_invites_guests(&state.pool, &uid).await,
         guest_footer: crate::email::guest_footer(&state.pool, &et_id).await,
     };
 
@@ -1780,6 +1781,7 @@ async fn handle_dynamic_group_booking(
         resource_name: booking_resource_label(&state.pool, &uid).await,
         sequence: 0,
         attendee_languages: Vec::new(),
+        outlook_invites: crate::microsoft_teams::exchange_invites_guests(&state.pool, &uid).await,
         guest_footer: crate::email::guest_footer(&state.pool, &et_id).await,
     };
 
@@ -2436,6 +2438,8 @@ pub(super) async fn book_personal(
             resource_name: booking_resource_label(&state.pool, &uid).await,
             sequence: 0,
             attendee_languages: Vec::new(),
+            outlook_invites: crate::microsoft_teams::exchange_invites_guests(&state.pool, &uid)
+                .await,
             guest_footer: crate::email::guest_footer(&state.pool, &et_id).await,
         };
 
@@ -3297,6 +3301,8 @@ pub(super) async fn handle_booking(
             resource_name: booking_resource_label(&state.pool, &uid).await,
             sequence: 0,
             attendee_languages: Vec::new(),
+            outlook_invites: crate::microsoft_teams::exchange_invites_guests(&state.pool, &uid)
+                .await,
             guest_footer: crate::email::guest_footer(&state.pool, &et_id).await,
         };
 

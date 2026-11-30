@@ -2173,13 +2173,14 @@ pub(super) async fn host_cancel_booking(
             .booking_email
             .clone()
             .unwrap_or_else(|| user.email.clone()),
-        uid,
+        uid: uid.clone(),
         reason,
         cancelled_by_host: true,
         guest_language,
         host_language: crate::email::supported_language(user.language.clone()),
         host_timezone: stored_tz.name().to_string(),
         sequence,
+        outlook_invites: crate::microsoft_teams::exchange_invites_guests(&state.pool, &uid).await,
         guest_footer: crate::email::guest_footer(&state.pool, &et_id).await,
         ..Default::default()
     };
@@ -2533,6 +2534,7 @@ pub(super) async fn confirm_booking(
         resource_name: booking_resource_label(&state.pool, &uid).await,
         sequence: booking_ics_sequence(&state.pool, &uid).await,
         attendee_languages,
+        outlook_invites: crate::microsoft_teams::exchange_invites_guests(&state.pool, &uid).await,
         guest_footer: crate::email::guest_footer(&state.pool, &et_id).await,
     };
 
