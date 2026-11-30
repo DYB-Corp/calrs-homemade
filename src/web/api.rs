@@ -620,8 +620,8 @@ pub(super) struct EventTypeDetail {
     /// A booking is a pending request until a host approves it.
     requires_confirmation: bool,
     /// Kind of meeting place: `link`, `jitsi_auto`, `webhook_auto`,
-    /// `google_meet`, `phone`, `in_person` or `custom`. Its value (a link,
-    /// an address) is not returned here.
+    /// `google_meet`, `microsoft_teams`, `phone`, `in_person` or `custom`.
+    /// Its value (a link, an address) is not returned here.
     location_type: String,
     /// IANA timezone of its availability, the default of `timezone` in the
     /// slot and booking operations.

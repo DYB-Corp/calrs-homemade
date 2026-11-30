@@ -25,12 +25,14 @@
       </div>
       {% endif %}
     </div>
-    {%- if loc in ["link", "jitsi_auto", "webhook_auto", "google_meet", "phone", "in_person"] or et.requires_confirmation %}
+    {%- if loc in ["link", "jitsi_auto", "webhook_auto", "google_meet", "microsoft_teams", "phone", "in_person"] or et.requires_confirmation %}
     <ul class="lp-facts">
       {%- if loc in ["link", "jitsi_auto", "webhook_auto"] %}
       <li class="lp-fact">{{ ph.icon("video-camera", 16) }}<span>{{ t("slots-location-video") }}</span></li>
       {%- elif loc == "google_meet" %}
       <li class="lp-fact">{{ ph.icon("video-camera", 16) }}<span>{{ t("slots-location-google-meet") }}</span></li>
+      {%- elif loc == "microsoft_teams" %}
+      <li class="lp-fact">{{ ph.icon("video-camera", 16) }}<span>{{ t("slots-location-microsoft-teams") }}</span></li>
       {%- elif loc == "phone" %}
       <li class="lp-fact">{{ ph.icon("phone", 16) }}<span>{{ t("slots-location-phone") }}</span></li>
       {%- elif loc == "in_person" %}

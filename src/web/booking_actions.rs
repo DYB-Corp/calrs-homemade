@@ -2664,6 +2664,7 @@ pub(super) async fn guest_reschedule_booking(
             pending => needs_approval,
             rescheduled => true,
             ics_url => format!("/booking/ics/{}", new_cancel_token),
+            outlook_invite => outlook_invites_guest(&state.pool, &new_cancel_token).await,
             cancel_notice_min => cancel_notice_min,
             reschedule_notice_min => reschedule_notice_min,
             company_link => state.company_link.read().await.clone(),

@@ -594,3 +594,100 @@ async fn other_locations_never_reach_the_teams_module() {
     assert_eq!(row(&pool, &id).await.teams_meeting_user_id, None);
     assert!(!crate::microsoft_teams::exchange_invites_guests(&pool, &uid).await);
 }
+
+// --- Pages ---
+
+#[tokio::test]
+async fn the_confirmation_page_points_to_the_outlook_invitation() {
+    let (app, pool, _, et_id) = setup_test_app().await;
+    let host = test_user(&pool).await;
+    connect_microsoft(&pool, &host).await;
+    use_teams(&pool, &et_id).await;
+    FakeGraph::install(true);
+    let csrf = "csrf-teams-page";
+    let response = app
+        .oneshot(post_form_unauthed(
+            "/u/testuser/test-meeting/book",
+            csrf,
+            &book_body(csrf),
+        ))
+        .await
+        .unwrap();
+    let page = body_string(response).await;
+    assert!(
+        page.contains("teams.microsoft.com"),
+        "the link is shown: {page}"
+    );
+    assert!(page.contains(&crate::i18n::translate(
+        "en",
+        "email-teams-invite-separate",
+        None
+    )));
+    assert!(
+        !page.contains(&crate::i18n::translate(
+            "en",
+            "confirmed-add-to-calendar",
+            None
+        )),
+        "no second calendar entry offered"
+    );
+}
+
+#[tokio::test]
+async fn the_confirmation_page_keeps_add_to_calendar_without_a_meeting() {
+    let (app, pool, _, et_id) = setup_test_app().await;
+    let host = test_user(&pool).await;
+    connect_microsoft(&pool, &host).await;
+    use_teams(&pool, &et_id).await;
+    FakeGraph::install(false);
+    let csrf = "csrf-teams-page-off";
+    let response = app
+        .oneshot(post_form_unauthed(
+            "/u/testuser/test-meeting/book",
+            csrf,
+            &book_body(csrf),
+        ))
+        .await
+        .unwrap();
+    let page = body_string(response).await;
+    assert!(page.contains(&crate::i18n::translate(
+        "en",
+        "confirmed-add-to-calendar",
+        None
+    )));
+    assert!(!page.contains(&crate::i18n::translate(
+        "en",
+        "email-teams-invite-separate",
+        None
+    )));
+}
+
+#[tokio::test]
+async fn public_pages_and_the_form_name_microsoft_teams() {
+    let (app, pool, session, et_id) = setup_test_app().await;
+    use_teams(&pool, &et_id).await;
+    let profile = body_string(app.clone().oneshot(get("/u/testuser")).await.unwrap()).await;
+    assert!(profile.contains("Microsoft Teams"), "landing row");
+    let slots = body_string(
+        app.clone()
+            .oneshot(get("/u/testuser/test-meeting"))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert!(slots.contains("Microsoft Teams"), "slot page");
+    let form = body_string(
+        app.oneshot(get_authed(
+            "/dashboard/event-types/test-meeting/edit",
+            &session,
+        ))
+        .await
+        .unwrap(),
+    )
+    .await;
+    assert!(
+        form.contains("<option value=\"microsoft_teams\" selected"),
+        "form"
+    );
+    assert!(form.contains("meeting-teams-hint"));
+}

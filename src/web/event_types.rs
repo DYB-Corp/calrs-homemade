@@ -266,7 +266,7 @@ pub(super) struct EventTypeForm {
     // Guest email footer (#223); only honoured for users who may edit it.
     pub(super) guest_email_footer: Option<String>,
     pub(super) visibility: Option<String>, // "public", "internal", or "private"
-    pub(super) location_type: Option<String>, // "link", "phone", "in_person", "custom", "jitsi_auto", "webhook_auto", "google_meet"
+    pub(super) location_type: Option<String>, // "link", "phone", "in_person", "custom", "jitsi_auto", "webhook_auto", "google_meet", "microsoft_teams"
     pub(super) location_value: Option<String>,
     /// The landing page section, free text; absent: left as stored.
     pub(super) section: Option<String>,

@@ -128,7 +128,7 @@ fn note_invite_check_passed(token: &str) {
 /// Pick the location URL to expose on a freshly-created booking.
 ///
 /// When the event type uses an auto provider (`jitsi_auto`, `webhook_auto`,
-/// `google_meet`) **and** the booking is going straight to confirmed, we generate a fresh
+/// `google_meet`, `microsoft_teams`) **and** the booking is going straight to confirmed, we generate a fresh
 /// URL via `meeting::generate_and_persist` and store it on the booking row.
 /// Otherwise we fall back to the event type's static `location_value`. The
 /// returned value is what gets piped into the email + ICS + CalDAV write.
@@ -198,6 +198,22 @@ pub(super) async fn resolve_booking_location(
         }
     }
     None
+}
+
+/// Whether Exchange sent the guest of this booking (by its cancel token) a
+/// Microsoft Teams invitation: the confirmation page then offers no "Add to
+/// calendar" file, which would put the meeting in their calendar twice.
+pub(super) async fn outlook_invites_guest(pool: &SqlitePool, cancel_token: &str) -> bool {
+    let uid: Option<String> = sqlx::query_scalar("SELECT uid FROM bookings WHERE cancel_token = ?")
+        .bind(cancel_token)
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten();
+    match uid {
+        Some(uid) => crate::microsoft_teams::exchange_invites_guests(pool, &uid).await,
+        None => false,
+    }
 }
 
 /// Reject `google_meet` unless every scheduling-relevant host has Google
@@ -565,6 +581,7 @@ pub(super) async fn handle_group_booking(
             location_value => location_display,
             additional_attendees => additional_attendees,
             ics_url => format!("/booking/ics/{}", cancel_token),
+            outlook_invite => outlook_invites_guest(&state.pool, &cancel_token).await,
             cancel_notice_min => cancel_notice_min,
             reschedule_notice_min => reschedule_notice_min,
             company_link => state.company_link.read().await.clone(),
@@ -1853,6 +1870,7 @@ async fn handle_dynamic_group_booking(
             location_value => location_display,
             additional_attendees => all_additional,
             ics_url => format!("/booking/ics/{}", cancel_token),
+            outlook_invite => outlook_invites_guest(&state.pool, &cancel_token).await,
             cancel_notice_min => cancel_notice_min,
             reschedule_notice_min => reschedule_notice_min,
             company_link => state.company_link.read().await.clone(),
@@ -1986,6 +2004,7 @@ pub(super) async fn handle_booking_for_user(
             location_value => location_display,
             additional_attendees => additional_attendees,
             ics_url => format!("/booking/ics/{}", cancel_token),
+            outlook_invite => outlook_invites_guest(&state.pool, &cancel_token).await,
             cancel_notice_min => cancel_notice_min,
             reschedule_notice_min => reschedule_notice_min,
             company_link => state.company_link.read().await.clone(),
@@ -3383,6 +3402,7 @@ pub(super) async fn handle_booking(
             pending => needs_approval,
             additional_attendees => additional_attendees,
             ics_url => format!("/booking/ics/{}", cancel_token),
+            outlook_invite => outlook_invites_guest(&state.pool, &cancel_token).await,
             cancel_notice_min => cancel_notice_min,
             reschedule_notice_min => reschedule_notice_min,
             company_link => state.company_link.read().await.clone(),

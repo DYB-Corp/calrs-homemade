@@ -839,13 +839,13 @@
         <span>{{ host_name }}</span>
       </div>
       {% endif %}
-      {% if (event_type.location_value is defined and event_type.location_value) or (event_type.location_type is defined and (event_type.location_type == "jitsi_auto" or event_type.location_type == "webhook_auto" or event_type.location_type == "google_meet")) %}
+      {% if (event_type.location_value is defined and event_type.location_value) or (event_type.location_type is defined and (event_type.location_type == "jitsi_auto" or event_type.location_type == "webhook_auto" or event_type.location_type == "google_meet" or event_type.location_type == "microsoft_teams")) %}
       <div class="slots-info-meta-item">
-        <span class="slots-info-meta-icon">{% if event_type.location_type is defined and event_type.location_type == "phone" %}{{ ph.icon("phone", 15) }}{% elif event_type.location_type is defined and event_type.location_type in ["jitsi_auto", "webhook_auto", "google_meet", "link"] %}{{ ph.icon("video-camera", 15) }}{% else %}{{ ph.icon("map-pin", 15) }}{% endif %}</span>
+        <span class="slots-info-meta-icon">{% if event_type.location_type is defined and event_type.location_type == "phone" %}{{ ph.icon("phone", 15) }}{% elif event_type.location_type is defined and event_type.location_type in ["jitsi_auto", "webhook_auto", "google_meet", "microsoft_teams", "link"] %}{{ ph.icon("video-camera", 15) }}{% else %}{{ ph.icon("map-pin", 15) }}{% endif %}</span>
         {% if event_type.location_type is defined and event_type.location_type == "in_person" %}
           <span>{{ event_type.location_value }}</span>
         {% else %}
-          <span>{% if event_type.location_type == "jitsi_auto" %}{% if meeting_jitsi_label %}{{ meeting_jitsi_label }}{% else %}{{ t("slots-location-video") }}{% endif %}{% elif event_type.location_type == "webhook_auto" %}{% if meeting_webhook_label %}{{ meeting_webhook_label }}{% else %}{{ t("slots-location-video") }}{% endif %}{% elif event_type.location_type == "google_meet" %}{{ t("slots-location-google-meet") }}{% elif event_type.location_type == "link" %}{{ t("slots-location-video") }}{% elif event_type.location_type == "phone" %}{{ t("slots-location-phone") }}{% else %}{{ event_type.location_type }}{% endif %}</span>
+          <span>{% if event_type.location_type == "jitsi_auto" %}{% if meeting_jitsi_label %}{{ meeting_jitsi_label }}{% else %}{{ t("slots-location-video") }}{% endif %}{% elif event_type.location_type == "webhook_auto" %}{% if meeting_webhook_label %}{{ meeting_webhook_label }}{% else %}{{ t("slots-location-video") }}{% endif %}{% elif event_type.location_type == "google_meet" %}{{ t("slots-location-google-meet") }}{% elif event_type.location_type == "microsoft_teams" %}{{ t("slots-location-microsoft-teams") }}{% elif event_type.location_type == "link" %}{{ t("slots-location-video") }}{% elif event_type.location_type == "phone" %}{{ t("slots-location-phone") }}{% else %}{{ event_type.location_type }}{% endif %}</span>
         {% endif %}
       </div>
       {% endif %}
