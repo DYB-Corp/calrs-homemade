@@ -73,7 +73,7 @@ When an event type has **requires confirmation** enabled:
 4. Host can approve/decline in two ways:
    - **From the email** — click the Approve or Decline button (no login required, token-based)
    - **From the dashboard**: in the **Waiting for your decision** section of the bookings page, click Confirm or Decline
-5. On confirm: status becomes `confirmed`, guest receives confirmation email with `.ics`, booking is pushed to CalDAV. Auto meeting links (Jitsi, webhook, Google Meet) are generated at this moment, not while the booking is pending.
+5. On confirm: status becomes `confirmed`, guest receives confirmation email with `.ics`, booking is pushed to CalDAV. Auto meeting links (Jitsi, webhook, Google Meet, Microsoft Teams) are generated at this moment, not while the booking is pending.
 6. On decline: status becomes `declined`, guest receives a decline notification with optional reason
 
 Before confirming, both approval paths check that the host is still free at that time (the assigned member for round-robin, every member for collective): a calendar event or a confirmed booking that appeared in the meantime makes the approval fail with an explanation instead of double-booking the host. Other pending requests do not count here, so when two requests overlap the host can approve either one; the other is then refused.
@@ -135,7 +135,7 @@ The dashboard's **Reschedule** action asks the **guest to pick a new time**:
 1. Open the action from **Bookings** and confirm that the guest should receive a rescheduling request.
 2. calrs sends the guest a new link. The booking stays at its current time until the guest chooses another.
 3. The guest picks and confirms an available slot. Because the host requested the change, it is confirmed without another host-approval step, even on an event type that normally requires confirmation.
-4. Calendar copies are updated and the guest receives the changed invitation. Google Meet keeps its existing conference link.
+4. Calendar copies are updated and the guest receives the changed invitation. Google Meet and Microsoft Teams keep their existing link.
 
 A second request while one is already waiting is refused. The existing request can be resent, at most once an hour. A request is refused when the event type has no bookable dates left; extend its range first. The REST API exposes the same request-to-reschedule operation, not an arbitrary new-time edit.
 

@@ -139,7 +139,7 @@ Use [REST API](./api.md), [MCP](./mcp.md), [Webhooks](./webhooks.md) and [SMS](.
 
 ## Meeting links
 
-Configure the default Jitsi URL pattern or a meeting-provider webhook under the meeting settings. Event types choose a static link, generated Jitsi room, webhook-generated URL or Google Meet as their location. Google Meet uses the connected host's Google Calendar credentials; it has no separate client configuration. See [Locations](./event-types.md#location).
+Configure the default Jitsi URL pattern or a meeting-provider webhook under the meeting settings. Event types choose a static link, generated Jitsi room, webhook-generated URL, Google Meet or Microsoft Teams as their location. Google Meet and Microsoft Teams use the connected host's calendar credentials; they have no separate client configuration. See [Locations](./event-types.md#location).
 
 ## Booking captcha
 

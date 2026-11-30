@@ -104,7 +104,51 @@ When a calendar is no longer listed, because it was deleted or its share was rem
 - **Suspended users:** while an administrator has suspended a user, their Microsoft sources are not synced and their access is not refreshed. Re-enabling the user resumes both, with no reconnect needed unless Microsoft revoked the authorization meanwhile.
 - **Throttling:** a request Graph throttles (429) or cannot serve (503, 504) is tried up to three times in all (two retries), honouring `Retry-After` up to 30 seconds. A sync that still fails is retried later and keeps the cached busy times meanwhile.
 - **Write-back:** confirmed bookings create appointments in the selected calendar. Rescheduling updates the existing Graph item, and cancellation deletes it. calrs tracks its booking identity in a private extended property, separately from Graph's read-only `iCalUId`; event bodies are neither read during sync nor kept in the cache.
-- **Invitations:** calrs sends its own booking invitations. Graph write-back does not add attendees or an organizer and does not generate a second set of Outlook meeting invitations. Connecting Graph does not by itself generate a Teams meeting link.
+- **Invitations:** calrs sends its own booking invitations. Graph write-back does not add attendees or an organizer and does not generate a second set of Outlook meeting invitations. Connecting Graph does not by itself generate a Teams meeting link: choose the [Microsoft Teams](#microsoft-teams-meetings) location for that.
+
+## Microsoft Teams meetings
+
+When an event type's location is **Microsoft Teams (auto-generated meeting)**, a confirmed booking becomes a real Teams meeting in the host's Outlook calendar, with the guest as an attendee. Exchange creates the Teams link and sends the guest the Outlook invitation itself; calrs stores the link on the booking, so its confirmation page and emails show the same one.
+
+It uses the delegated `Calendars.ReadWrite` permission the source already has: no extra permission, no reconnect, no application permission and no `onlineMeetings` API.
+
+### What calrs writes
+
+1. calrs checks that the host's write-back calendar offers Teams meetings (`allowedOnlineMeetingProviders`).
+2. It creates the event with `isOnlineMeeting: true`, `onlineMeetingProvider: teamsForBusiness`, `responseRequested: true`, `allowNewTimeProposals: false`, and as `required` attendees the guest and the additional attendees the guest named. A watcher who claimed the booking is not invited: they get their own copy, as before.
+3. It reads `onlineMeeting.joinUrl` from Graph's answer, or a moment later if Exchange fills it in after answering, and stores it in `bookings.meeting_url`.
+
+The event's description is what Exchange sends to the attendees, so it carries neither the guest's phone number, nor the answers to the booking questions, nor the notes. Other locations are written as before, without attendees.
+
+### Who holds the meeting
+
+The host is chosen as for [Google Meet](./google-calendar.md#who-owns-the-meet): the event type owner, the assigned member of a round-robin booking, or the first eligible member by name of a collective one (kept even if the team changes). Collective co-hosts are not attendees: their own calendar copies carry the link. Once created, the meeting stays with that host.
+
+### Save-time gate
+
+You cannot save an event type as Microsoft Teams unless every scheduling-relevant host (you for a personal event type, every eligible member for a team one, round robin or collective) has a Microsoft calendar connected through Microsoft Graph with a write-back calendar selected, or a Microsoft calendar chosen for that event type. It must be a work or school account: personal Microsoft accounts (Outlook.com, Hotmail) have no Teams for business. Exchange sources (EWS) and CalDAV sources cannot create a Teams meeting. The form lists anyone still missing.
+
+### Reschedule, approval and cancel
+
+- **Reschedule:** calrs moves the same event, changing only its start and end. The link is kept and Exchange sends the attendees the update. calrs never rewrites that event otherwise: its body holds the join information Exchange added.
+- **Reschedule awaiting approval:** the meeting stays at the confirmed time while the host decides. Approving moves it; declining, or letting the request expire, deletes it.
+- **Cancel or decline:** calrs deletes the event and Exchange sends the attendees the cancellation.
+- If moving the meeting fails, it counts as a write-back failure: it is retried, and the host is alerted when it keeps failing.
+
+### What the guest receives
+
+The guest and the additional attendees receive Exchange's Outlook invitation, updates and cancellation. calrs still sends its own confirmation, reschedule and cancellation emails (with the cancel and reschedule links and the answers), but **without an `.ics` file**, with a line saying Microsoft Outlook sends the invitation separately; the confirmation page shows that line instead of **Add to calendar**. Exchange's invitation carries its own identifier, so a second calendar file from calrs would put the meeting in their calendar twice. The host's emails keep their file.
+
+Declining the Outlook invitation does not cancel the booking: calrs does not read attendee responses. The guest cancels with calrs's link, as for any booking.
+
+### When no link can be made
+
+If the calendar does not offer Teams meetings (tenant policy) or Graph refuses, no meeting is created: the booking still confirms, the usual appointment is written, calrs sends its invitation with the `.ics`, and the location reads "Microsoft Teams" without a link. A warning is logged. If Exchange creates the meeting but gives no link (a host without a Teams licence, say), the guests were still invited by Exchange: the booking keeps that meeting, without a link, and calrs attaches no `.ics`.
+
+### Limits
+
+- The meeting stays in the holder's mailbox. If that host leaves a collective event type's roster, removes their Microsoft source or is deleted, calrs can no longer move or delete it: reschedule or cancel the booking before such a change, or update the meeting in Outlook.
+- If deleting the meeting fails (Graph unavailable during a cancellation), the guests keep Exchange's invitation: delete the meeting in Outlook, and Exchange sends the cancellation.
 
 ## Verify your connection
 
@@ -116,6 +160,7 @@ These are manual checks to perform against your own account. Use a disposable ap
 4. **Create:** make a test booking using an address you control. If the event type requires approval, confirm it. Check that exactly one appointment appears in the selected Microsoft write-back calendar with the expected time and details.
 5. **Reschedule:** reschedule through calrs and confirm that the same Outlook appointment moves, rather than leaving an old copy or creating a duplicate.
 6. **Cancel:** cancel through calrs and confirm that the appointment disappears from Outlook. Remove any manually created test appointments when finished.
+7. **Teams (optional):** on an event type set to Microsoft Teams, book with an address you control. Check that Outlook shows a Teams meeting with that address as attendee, that the address received Exchange's invitation and calrs's confirmation without an `.ics`, and that both show the same link. Reschedule, then cancel, and check that the attendee receives Exchange's update and cancellation.
 
 A successful Microsoft consent screen or source connection test is not a substitute for these busy-time and write-back checks.
 

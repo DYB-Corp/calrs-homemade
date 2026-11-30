@@ -204,6 +204,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- **Microsoft Teams meetings as a location** - The Microsoft counterpart of Google Meet. On an event type whose location is Microsoft Teams, a confirmed booking is written to the host's Outlook calendar through Microsoft Graph as a Teams meeting, with the guest and the additional attendees as attendees: Exchange makes the link and sends the invitation, and calrs shows the same link on its confirmation page and in its emails. A reschedule moves the same meeting (the link is kept), a cancellation deletes it, and Exchange tells the attendees each time. Guest emails then carry no `.ics`, which would put the meeting in their calendar twice. Saving the location needs every host to have a Microsoft 365 work or school calendar connected through Microsoft Graph with write-back, as Google Meet does with Google Calendar. No new permission: it uses the delegated `Calendars.ReadWrite` calrs already has. Translations of the new strings are machine-generated; corrections from native speakers are welcome. See [Microsoft Calendar](https://cal.rs/docs/microsoft-calendar.html#microsoft-teams-meetings).
+
 ## [2.0.0] - 2026-11-20
 
 **calrs 2.0 is final.** It is rc.4 plus one fix, after four betas and four release candidates tested on real instances.

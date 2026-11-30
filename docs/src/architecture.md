@@ -25,6 +25,7 @@ A process-wide booking lock serializes the availability checks and booking write
 | `src/providers/`, `src/caldav/`, `src/ews/` | Common calendar interface, CalDAV and Exchange EWS |
 | `src/microsoft_oauth.rs`, Microsoft provider | Delegated Microsoft Graph calendars and token handling |
 | `src/oauth2_caldav.rs`, `src/google_calendar.rs`, `src/google_meet.rs` | Google calendar OAuth, out-of-office snapshots and conferences |
+| `src/microsoft_teams.rs` | Microsoft Teams meetings created through Microsoft Graph |
 | `src/auth.rs`, `src/mfa.rs`, `src/oauth.rs` | Local/OIDC sign-in, TOTP and the OAuth server used by API/MCP clients |
 | `src/email/`, `src/sms/` | Notification rendering, transport and SMS gateway adapters |
 | `src/resources.rs`, `src/time_off.rs`, `src/rrule.rs` | Shared resources, absences and recurrence expansion |

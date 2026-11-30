@@ -69,7 +69,8 @@ Every user-facing string goes through Fluent (`i18n/`).
 | `src/resources.rs` | Shared bookable resources: feed sync, busy intervals, pick at booking time |
 | `src/booking_window.rs` | `BookingWindow`: booking horizon ∩ bookable date range, shared by web and CLI |
 | `src/time_off.rs` | Per-user time off (#46): parsing a typed period, storage, and the busy intervals the slot engine adds for a user (tests in `src/time_off/tests.rs`) |
-| `src/google_meet.rs` | Google Meet links through the Google Calendar API |
+| `src/google_meet.rs` | Google Meet links through the Google Calendar API; the meeting owner election (`meeting_owner_candidate`) Microsoft Teams shares |
+| `src/microsoft_teams.rs` | Microsoft Teams meetings (`microsoft_teams` location): the holder, the save guard, creating the meeting through Graph with the guests as attendees, moving its times, and whether Exchange invited the guests (`bookings.teams_meeting_*`, which drops the guest `.ics`) |
 | `src/google_calendar.rs` | Google Calendar API beside CalDAV: out-of-office events as busy time (#240), and booking writes to Google that Google does not announce (#237: attendees set with `sendUpdates=none`, called from `CaldavClient::put_event`/`delete_event`) |
 | `src/oauth2_caldav.rs` | Google OAuth2 tokens for CalDAV access |
 | `src/microsoft_oauth.rs` | Microsoft OAuth configuration, account-bound single-use state and PKCE, encrypted tokens, compare-and-swap token refresh (HTTP outside transactions), token-aware Graph provider construction (a Graph 401 refreshes once and retries; a refused refresh token is dropped until reconnect) |
